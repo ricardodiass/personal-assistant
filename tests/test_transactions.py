@@ -371,3 +371,115 @@ def test_update_transaction_rejects_empty_body(
     )
 
     assert response.status_code == 422
+
+
+def test_category_spending_summary(created_transaction_ids):
+    year = 2097
+    month = 10
+
+    params = {"year": year, "month": month}
+
+    # Guardamos o resultado anterior para não depender de o mês estar vazio.
+    baseline_response = client.get(
+        "/transactions/summary/categories",
+        params=params,
+    )
+    assert baseline_response.status_code == 200
+
+    baseline = {
+        item["category"]: {
+            "total": Decimal(item["total_despesas"]),
+            "quantidade": item["quantidade"],
+        }
+        for item in baseline_response.json()
+    }
+
+    # Duas despesas na mesma categoria.
+    first = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Alimentação teste 1",
+            "amount": "120.00",
+            "category": "CategoriaTesteA",
+            "transaction_date": "2097-10-10",
+        },
+        created_transaction_ids,
+    )
+
+    second = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Alimentação teste 2",
+            "amount": "80.00",
+            "category": "CategoriaTesteA",
+            "transaction_date": "2097-10-15",
+        },
+        created_transaction_ids,
+    )
+
+    # Uma despesa em outra categoria.
+    third = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Transporte teste",
+            "amount": "50.00",
+            "category": "CategoriaTesteB",
+            "transaction_date": "2097-10-20",
+        },
+        created_transaction_ids,
+    )
+
+    # Uma receita não deve entrar no resumo de despesas.
+    fourth = create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita teste",
+            "amount": "900.00",
+            "category": "CategoriaTesteA",
+            "transaction_date": "2097-10-12",
+        },
+        created_transaction_ids,
+    )
+
+    assert all(
+        response.status_code == 201
+        for response in (first, second, third, fourth)
+    )
+
+    response = client.get(
+        "/transactions/summary/categories",
+        params=params,
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    results = {item["category"]: item for item in data}
+
+    # Categoria A: duas despesas, totalizando R$ 200,00 adicionais.
+    previous_a = baseline.get(
+        "CategoriaTesteA",
+        {"total": Decimal("0.00"), "quantidade": 0},
+    )
+    category_a = results["CategoriaTesteA"]
+
+    assert Decimal(category_a["total_despesas"]) == (
+        previous_a["total"] + Decimal("200.00")
+    )
+    assert category_a["quantidade"] == previous_a["quantidade"] + 2
+
+    # Categoria B: uma despesa de R$ 50,00.
+    previous_b = baseline.get(
+        "CategoriaTesteB",
+        {"total": Decimal("0.00"), "quantidade": 0},
+    )
+    category_b = results["CategoriaTesteB"]
+
+    assert Decimal(category_b["total_despesas"]) == (
+        previous_b["total"] + Decimal("50.00")
+    )
+    assert category_b["quantidade"] == previous_b["quantidade"] + 1
+
+    # Os resultados devem estar ordenados do maior para o menor gasto.
+    totals = [Decimal(item["total_despesas"]) for item in data]
+    assert totals == sorted(totals, reverse=True)

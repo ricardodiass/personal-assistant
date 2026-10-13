@@ -229,3 +229,51 @@ def delete_transaction(
     db.commit()
 
     return Response(status_code=204)
+
+
+class CategorySummaryItem(BaseModel):
+    category: str
+    total_despesas: Decimal
+    quantidade: int
+
+
+@router.get(
+    "/summary/categories",
+    response_model=list[CategorySummaryItem],
+)
+def category_spending_summary(
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    start_date = date(year, month, 1)
+
+    if month == 12:
+        end_date = date(year + 1, 1, 1)
+    else:
+        end_date = date(year, month + 1, 1)
+
+    results = (
+        db.query(
+            TransactionModel.category,
+            func.sum(TransactionModel.amount).label("total_despesas"),
+            func.count(TransactionModel.id).label("quantidade"),
+        )
+        .filter(
+            TransactionModel.type == "despesa",
+            TransactionModel.transaction_date >= start_date,
+            TransactionModel.transaction_date < end_date,
+        )
+        .group_by(TransactionModel.category)
+        .order_by(func.sum(TransactionModel.amount).desc())
+        .all()
+    )
+
+    return [
+        {
+            "category": category,
+            "total_despesas": total_despesas,
+            "quantidade": quantidade,
+        }
+        for category, total_despesas, quantidade in results
+    ]
