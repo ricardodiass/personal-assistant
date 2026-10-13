@@ -345,3 +345,25 @@ def update_budget(
     db.refresh(budget)
 
     return budget
+
+
+@router.delete("/{budget_id}")
+def delete_budget(
+    budget_id: str,
+    db: Session = Depends(get_db),
+):
+    budget = db.get(BudgetModel, budget_id)
+
+    if budget is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Orçamento não encontrado.",
+        )
+
+    db.delete(budget)
+    db.commit()
+
+    return {
+        "deleted": True,
+        "id": budget_id,
+    }

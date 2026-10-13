@@ -337,7 +337,18 @@ function renderBudgets(budgets) {
             updateBudgetLimit(budget);
         });
 
-        actions.append(editButton);
+        const deleteButton = createElement(
+            "button",
+            "transaction-action-button delete",
+            "Excluir",
+        );
+
+        deleteButton.type = "button";
+        deleteButton.addEventListener("click", () => {
+            deleteBudget(budget);
+        });
+
+        actions.append(editButton, deleteButton);
         row.append(heading, meta, track, footer, actions);
         budgetsElement.append(row);
     }
@@ -1247,6 +1258,53 @@ async function submitBudget(event) {
     } finally {
         saveBudgetButton.disabled = false;
         saveBudgetButton.textContent = "Salvar orçamento";
+    }
+}
+
+async function deleteBudget(budget) {
+    const confirmed = window.confirm(
+        `Deseja realmente excluir o orçamento de "${budget.category}" ` +
+        `referente a ${String(budget.month).padStart(2, "0")}/${budget.year}? ` +
+        "Essa ação não pode ser desfeita.",
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/budgets/${encodeURIComponent(budget.id)}`,
+            {
+                method: "DELETE",
+                headers: {
+                    Accept: "application/json",
+                },
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível excluir o orçamento.",
+                ),
+            );
+        }
+
+        showBudgetMessage(
+            "Orçamento excluído com sucesso.",
+            "success",
+        );
+
+        await loadDashboard();
+    } catch (error) {
+        console.error("Erro ao excluir orçamento:", error);
+
+        showBudgetMessage(
+            error.message || "Erro ao excluir o orçamento.",
+            "error",
+        );
     }
 }
 

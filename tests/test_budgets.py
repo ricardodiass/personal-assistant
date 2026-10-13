@@ -395,3 +395,37 @@ def test_update_budget_rejects_zero_limit(created_records):
     )
 
     assert response.status_code == 422
+
+
+def test_delete_budget(created_records):
+    budget_response = create_budget(
+        {
+            "category": "CategoriaExcluirTeste",
+            "year": 2097,
+            "month": 10,
+            "monthly_limit": "450.00",
+        },
+        created_records,
+    )
+
+    assert budget_response.status_code == 201
+
+    budget_id = budget_response.json()["id"]
+
+    response = client.delete(f"/budgets/{budget_id}")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "deleted": True,
+        "id": budget_id,
+    }
+
+    with SessionLocal() as db:
+        assert db.get(BudgetModel, budget_id) is None
+
+
+def test_delete_budget_not_found():
+    response = client.delete("/budgets/orcamento-inexistente")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Orçamento não encontrado."
