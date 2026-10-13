@@ -204,3 +204,141 @@ def test_calculate_budget_status(
     assert resultado["percentual_utilizado"] == Decimal(percentual_esperado)
     assert resultado["status"] == status_esperado
     assert resultado["valor_restante"] == Decimal(restante_esperado)
+
+
+def test_notify_budget_rejects_invalid_token(monkeypatch):
+    from app.core.settings import settings
+
+    monkeypatch.setattr(
+        settings, "whatsapp_alert_trigger_token", "token-de-teste"
+    )
+
+    response = client.post("/budgets/orcamento-inexistente/notify")
+
+    assert response.status_code == 401
+
+
+def test_notify_budget_requires_configured_authorization(monkeypatch):
+    from app.core.settings import settings
+
+    monkeypatch.setattr(settings, "whatsapp_alert_trigger_token", "")
+
+    response = client.post("/budgets/orcamento-inexistente/notify")
+
+    assert response.status_code == 503
+
+
+def test_notify_budget_skips_normal_status(
+    created_records,
+    monkeypatch,
+):
+    from app.core.settings import settings
+
+    budget_response = create_budget(
+        {
+            "category": "CategoriaNotificacaoNormal",
+            "year": 2096,
+            "month": 10,
+            "monthly_limit": "600.00",
+        },
+        created_records,
+    )
+
+    assert budget_response.status_code == 201
+
+    monkeypatch.setattr(
+        settings, "whatsapp_alert_trigger_token", "token-de-teste"
+    )
+    monkeypatch.setattr(
+        settings, "whatsapp_alert_recipient", "5511999999999"
+    )
+    monkeypatch.setattr(settings, "whatsapp_access_token", "token-simulado")
+    monkeypatch.setattr(
+        settings, "whatsapp_phone_number_id", "numero-simulado"
+    )
+
+    async def unexpected_send(to, body):
+        raise AssertionError("Não deveria enviar alerta para orçamento normal")
+
+    monkeypatch.setattr(
+        "app.api.routes.budgets.send_text_message",
+        unexpected_send,
+    )
+
+    response = client.post(
+        f"/budgets/{budget_response.json()['id']}/notify",
+        headers={"X-Alert-Token": "token-de-teste"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["sent"] is False
+    assert response.json()["status"] == "normal"
+
+
+def test_notify_budget_simulates_alert_send(
+    created_records,
+    monkeypatch,
+):
+    from app.core.settings import settings
+
+    budget_response = create_budget(
+        {
+            "category": "CategoriaNotificacaoAlerta",
+            "year": 2096,
+            "month": 10,
+            "monthly_limit": "600.00",
+        },
+        created_records,
+    )
+
+    assert budget_response.status_code == 201
+
+    transaction_response = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Despesa para alerta simulado",
+            "amount": "480.00",
+            "category": "CategoriaNotificacaoAlerta",
+            "transaction_date": "2096-10-10",
+        },
+        created_records,
+    )
+
+    assert transaction_response.status_code == 201
+
+    monkeypatch.setattr(
+        settings, "whatsapp_alert_trigger_token", "token-de-teste"
+    )
+    monkeypatch.setattr(
+        settings, "whatsapp_alert_recipient", "5511999999999"
+    )
+    monkeypatch.setattr(settings, "whatsapp_access_token", "token-simulado")
+    monkeypatch.setattr(
+        settings, "whatsapp_phone_number_id", "numero-simulado"
+    )
+
+    calls = []
+
+    async def fake_send(to, body):
+        calls.append({"to": to, "body": body})
+        return {"messages": [{"id": "wamid.simulado"}]}
+
+    monkeypatch.setattr(
+        "app.api.routes.budgets.send_text_message",
+        fake_send,
+    )
+
+    response = client.post(
+        f"/budgets/{budget_response.json()['id']}/notify",
+        headers={"X-Alert-Token": "token-de-teste"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["sent"] is True
+    assert response.json()["status"] == "alerta"
+    assert Decimal(str(response.json()["percentual_utilizado"])) == Decimal("80.00")
+
+    assert len(calls) == 1
+    assert calls[0]["to"] == "5511999999999"
+    assert "CategoriaNotificacaoAlerta" in calls[0]["body"]
+    assert "80.00%" in calls[0]["body"]

@@ -1,14 +1,27 @@
+import hmac
 from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import (
+    APIRouter,
+    Depends,
+    Header,
+    HTTPException,
+    Query,
+)
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.settings import settings
 from app.models import BudgetModel, TransactionModel
+from app.services.whatsapp import (
+    WhatsAppAPIError,
+    WhatsAppConfigurationError,
+    send_text_message,
+)
 
 
 router = APIRouter(
@@ -75,6 +88,43 @@ def calculate_budget_status(
     }
 
 
+def get_budget_spending(
+    db: Session,
+    category: str,
+    year: int,
+    month: int,
+) -> Decimal:
+    start_date = date(year, month, 1)
+
+    if month == 12:
+        end_date = date(year + 1, 1, 1)
+    else:
+        end_date = date(year, month + 1, 1)
+
+    total = (
+        db.query(func.sum(TransactionModel.amount))
+        .filter(
+            TransactionModel.type == "despesa",
+            TransactionModel.category == category,
+            TransactionModel.transaction_date >= start_date,
+            TransactionModel.transaction_date < end_date,
+        )
+        .scalar()
+    )
+
+    return total or Decimal("0.00")
+
+
+def format_brl(value: Decimal) -> str:
+    formatted = f"{value:,.2f}"
+    formatted = (
+        formatted.replace(",", "X")
+        .replace(".", ",")
+        .replace("X", ".")
+    )
+    return f"R$ {formatted}"
+
+
 @router.post("/", response_model=BudgetResponse, status_code=201)
 def create_budget(
     data: BudgetCreate,
@@ -111,13 +161,6 @@ def list_budgets(
     month: int = Query(..., ge=1, le=12),
     db: Session = Depends(get_db),
 ):
-    start_date = date(year, month, 1)
-
-    if month == 12:
-        end_date = date(year + 1, 1, 1)
-    else:
-        end_date = date(year, month + 1, 1)
-
     budgets = (
         db.query(BudgetModel)
         .filter(
@@ -131,18 +174,12 @@ def list_budgets(
     results = []
 
     for budget in budgets:
-        total_despesas = (
-            db.query(func.sum(TransactionModel.amount))
-            .filter(
-                TransactionModel.type == "despesa",
-                TransactionModel.category == budget.category,
-                TransactionModel.transaction_date >= start_date,
-                TransactionModel.transaction_date < end_date,
-            )
-            .scalar()
+        total_despesas = get_budget_spending(
+            db=db,
+            category=budget.category,
+            year=budget.year,
+            month=budget.month,
         )
-
-        total_despesas = total_despesas or Decimal("0.00")
 
         status_data = calculate_budget_status(
             budget.monthly_limit,
@@ -161,3 +198,120 @@ def list_budgets(
         )
 
     return results
+
+
+@router.post("/{budget_id}/notify")
+async def notify_budget_alert(
+    budget_id: str,
+    x_alert_token: str | None = Header(
+        default=None,
+        alias="X-Alert-Token",
+    ),
+    db: Session = Depends(get_db),
+):
+    configured_token = settings.whatsapp_alert_trigger_token
+
+    if not configured_token:
+        raise HTTPException(
+            status_code=503,
+            detail="A autorização para alertas não está configurada.",
+        )
+
+    if (
+        not x_alert_token
+        or not hmac.compare_digest(x_alert_token, configured_token)
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Chave de autorização inválida.",
+        )
+
+    if not settings.whatsapp_alert_recipient:
+        raise HTTPException(
+            status_code=503,
+            detail="O destinatário dos alertas não está configurado.",
+        )
+
+    if (
+        not settings.whatsapp_access_token
+        or not settings.whatsapp_phone_number_id
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "As credenciais da WhatsApp Cloud API "
+                "não estão configuradas."
+            ),
+        )
+
+    budget = db.get(BudgetModel, budget_id)
+
+    if budget is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Orçamento não encontrado.",
+        )
+
+    total_despesas = get_budget_spending(
+        db=db,
+        category=budget.category,
+        year=budget.year,
+        month=budget.month,
+    )
+
+    status_data = calculate_budget_status(
+        budget.monthly_limit,
+        total_despesas,
+    )
+
+    status = status_data["status"]
+
+    if status == "normal":
+        return {
+            "sent": False,
+            "status": status,
+            "detail": (
+                "O orçamento ainda não atingiu "
+                "o limite de alerta."
+            ),
+        }
+
+    status_labels = {
+        "alerta": "Próximo do limite",
+        "limite_atingido": "Limite atingido",
+        "limite_ultrapassado": "Limite ultrapassado",
+    }
+
+    message = (
+        f"Alerta de orçamento\n\n"
+        f"Categoria: {budget.category}\n"
+        f"Período: {budget.month:02d}/{budget.year}\n"
+        f"Limite: {format_brl(budget.monthly_limit)}\n"
+        f"Gasto: {format_brl(total_despesas)}\n"
+        f"Utilizado: {status_data['percentual_utilizado']}%\n"
+        f"Restante: {format_brl(status_data['valor_restante'])}\n"
+        f"Status: {status_labels[status]}"
+    )
+
+    try:
+        await send_text_message(
+            settings.whatsapp_alert_recipient,
+            message,
+        )
+    except WhatsAppConfigurationError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="O serviço de WhatsApp não está configurado.",
+        ) from exc
+    except WhatsAppAPIError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível enviar o alerta pelo WhatsApp.",
+        ) from exc
+
+    return {
+        "sent": True,
+        "category": budget.category,
+        "status": status,
+        "percentual_utilizado": status_data["percentual_utilizado"],
+    }
