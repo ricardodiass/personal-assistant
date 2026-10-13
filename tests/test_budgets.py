@@ -177,3 +177,30 @@ def test_list_budgets_rejects_invalid_month():
     )
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("gastos", "percentual_esperado", "status_esperado", "restante_esperado"),
+    [
+        ("300.00", "50.00", "normal", "300.00"),
+        ("480.00", "80.00", "alerta", "120.00"),
+        ("600.00", "100.00", "limite_atingido", "0.00"),
+        ("750.00", "125.00", "limite_ultrapassado", "-150.00"),
+    ],
+)
+def test_calculate_budget_status(
+    gastos,
+    percentual_esperado,
+    status_esperado,
+    restante_esperado,
+):
+    from app.api.routes.budgets import calculate_budget_status
+
+    resultado = calculate_budget_status(
+        Decimal("600.00"),
+        Decimal(gastos),
+    )
+
+    assert resultado["percentual_utilizado"] == Decimal(percentual_esperado)
+    assert resultado["status"] == status_esperado
+    assert resultado["valor_restante"] == Decimal(restante_esperado)

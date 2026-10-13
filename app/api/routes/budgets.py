@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +41,38 @@ class BudgetResponse(BaseModel):
 class BudgetStatusResponse(BudgetResponse):
     total_despesas: Decimal
     valor_restante: Decimal
+    percentual_utilizado: Decimal
+    status: Literal[
+        "normal",
+        "alerta",
+        "limite_atingido",
+        "limite_ultrapassado",
+    ]
+
+
+def calculate_budget_status(
+    monthly_limit: Decimal,
+    total_despesas: Decimal,
+) -> dict:
+    percentual = (
+        total_despesas / monthly_limit * Decimal("100")
+    ).quantize(Decimal("0.01"))
+
+    if total_despesas > monthly_limit:
+        status = "limite_ultrapassado"
+    elif total_despesas == monthly_limit:
+        status = "limite_atingido"
+    elif percentual >= Decimal("80"):
+        status = "alerta"
+    else:
+        status = "normal"
+
+    return {
+        "total_despesas": total_despesas,
+        "valor_restante": monthly_limit - total_despesas,
+        "percentual_utilizado": percentual,
+        "status": status,
+    }
 
 
 @router.post("/", response_model=BudgetResponse, status_code=201)
@@ -111,6 +144,11 @@ def list_budgets(
 
         total_despesas = total_despesas or Decimal("0.00")
 
+        status_data = calculate_budget_status(
+            budget.monthly_limit,
+            total_despesas,
+        )
+
         results.append(
             {
                 "id": budget.id,
@@ -118,10 +156,7 @@ def list_budgets(
                 "year": budget.year,
                 "month": budget.month,
                 "monthly_limit": budget.monthly_limit,
-                "total_despesas": total_despesas,
-                "valor_restante": (
-                    budget.monthly_limit - total_despesas
-                ),
+                **status_data,
             }
         )
 
