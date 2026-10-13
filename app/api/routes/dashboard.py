@@ -166,3 +166,86 @@ def monthly_dashboard(
         "gastos_por_categoria": gastos_por_categoria,
         "orcamentos": orcamentos,
     }
+
+
+class MonthlyTrendItem(BaseModel):
+    year: int
+    month: int
+    label: str
+    total_receitas: Decimal
+    total_despesas: Decimal
+    saldo: Decimal
+
+
+@router.get("/history", response_model=list[MonthlyTrendItem])
+def monthly_history(
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    # Calcula o intervalo de seis meses, incluindo o mês selecionado.
+    end_date = (
+        date(year + 1, 1, 1)
+        if month == 12
+        else date(year, month + 1, 1)
+    )
+
+    start_index = year * 12 + month - 1 - 5
+    start_year = start_index // 12
+    start_month = start_index % 12 + 1
+    start_date = date(start_year, start_month, 1)
+
+    month_names = (
+        "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+        "Jul", "Ago", "Set", "Out", "Nov", "Dez",
+    )
+
+    # Inicializa todos os meses com zero para incluir meses sem movimentações.
+    totals_by_month = {}
+
+    for offset in range(6):
+        month_index = start_year * 12 + start_month - 1 + offset
+        item_year = month_index // 12
+        item_month = month_index % 12 + 1
+
+        totals_by_month[(item_year, item_month)] = {
+            "year": item_year,
+            "month": item_month,
+            "label": f"{month_names[item_month - 1]}/{str(item_year)[-2:]}",
+            "total_receitas": Decimal("0.00"),
+            "total_despesas": Decimal("0.00"),
+        }
+
+    # Busca somente as movimentações do intervalo solicitado.
+    transactions = (
+        db.query(
+            TransactionModel.type,
+            TransactionModel.transaction_date,
+            TransactionModel.amount,
+        )
+        .filter(
+            TransactionModel.transaction_date >= start_date,
+            TransactionModel.transaction_date < end_date,
+        )
+        .all()
+    )
+
+    for transaction_type, transaction_date, amount in transactions:
+        month_data = totals_by_month[
+            (transaction_date.year, transaction_date.month)
+        ]
+
+        if transaction_type == "receita":
+            month_data["total_receitas"] += amount
+        elif transaction_type == "despesa":
+            month_data["total_despesas"] += amount
+
+    result = []
+
+    for item in totals_by_month.values():
+        item["saldo"] = (
+            item["total_receitas"] - item["total_despesas"]
+        )
+        result.append(item)
+
+    return result

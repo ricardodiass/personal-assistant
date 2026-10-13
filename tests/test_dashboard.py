@@ -187,3 +187,102 @@ def test_monthly_dashboard_rejects_invalid_month(month):
     )
 
     assert response.status_code == 422
+
+
+def test_monthly_history_calculates_six_months_across_year_boundary(
+    created_records,
+):
+    # Janeiro de 2097 deve retornar agosto de 2096 até janeiro de 2097.
+    november_income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita histórico novembro",
+            "amount": "1000.00",
+            "category": "HistoricoReceitaNovembro",
+            "transaction_date": "2096-11-10",
+        },
+        created_records,
+    )
+
+    november_expense = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Despesa histórico novembro",
+            "amount": "200.00",
+            "category": "HistoricoDespesaNovembro",
+            "transaction_date": "2096-11-15",
+        },
+        created_records,
+    )
+
+    january_income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita histórico janeiro",
+            "amount": "500.00",
+            "category": "HistoricoReceitaJaneiro",
+            "transaction_date": "2097-01-05",
+        },
+        created_records,
+    )
+
+    january_expense = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Despesa histórico janeiro",
+            "amount": "100.00",
+            "category": "HistoricoDespesaJaneiro",
+            "transaction_date": "2097-01-08",
+        },
+        created_records,
+    )
+
+    assert november_income.status_code == 201
+    assert november_expense.status_code == 201
+    assert january_income.status_code == 201
+    assert january_expense.status_code == 201
+
+    response = client.get(
+        "/dashboard/history",
+        params={"year": 2097, "month": 1},
+    )
+
+    assert response.status_code == 200
+
+    history = response.json()
+
+    assert len(history) == 6
+    assert [item["label"] for item in history] == [
+        "Ago/96",
+        "Set/96",
+        "Out/96",
+        "Nov/96",
+        "Dez/96",
+        "Jan/97",
+    ]
+
+    # Meses sem movimentações devem permanecer no histórico com zeros.
+    for item in history[:3]:
+        assert Decimal(item["total_receitas"]) == Decimal("0.00")
+        assert Decimal(item["total_despesas"]) == Decimal("0.00")
+        assert Decimal(item["saldo"]) == Decimal("0.00")
+
+    november = history[3]
+    assert Decimal(november["total_receitas"]) == Decimal("1000.00")
+    assert Decimal(november["total_despesas"]) == Decimal("200.00")
+    assert Decimal(november["saldo"]) == Decimal("800.00")
+
+    january = history[5]
+    assert Decimal(january["total_receitas"]) == Decimal("500.00")
+    assert Decimal(january["total_despesas"]) == Decimal("100.00")
+    assert Decimal(january["saldo"]) == Decimal("400.00")
+
+
+def test_monthly_history_rejects_invalid_month():
+    for month in (0, 13):
+        response = client.get(
+            "/dashboard/history",
+            params={"year": 2097, "month": month},
+        )
+
+        assert response.status_code == 422

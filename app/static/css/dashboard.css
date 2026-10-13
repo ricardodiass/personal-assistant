@@ -1019,3 +1019,175 @@ h2 {
 .budget-actions .transaction-action-button {
     min-height: 34px;
 }
+
+/* Gráficos financeiros */
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 22px;
+    margin-bottom: 22px;
+}
+
+.chart-panel {
+    min-width: 0;
+}
+
+.category-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 19px;
+}
+
+.chart-category-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chart-category-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+}
+
+.chart-category-name {
+    min-width: 0;
+    color: #384257;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.chart-category-value {
+    flex-shrink: 0;
+    color: var(--text);
+    font-weight: 750;
+}
+
+.chart-category-track {
+    height: 9px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: #edf0f5;
+}
+
+.chart-category-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--primary);
+    transition: width .35s ease;
+}
+
+.chart-category-meta {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 13px;
+    margin-bottom: 18px;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.chart-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.legend-dot.income {
+    background: var(--green);
+}
+
+.legend-dot.expense {
+    background: var(--red);
+}
+
+.legend-dot.balance {
+    background: var(--primary);
+}
+
+.trend-chart {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.trend-chart svg {
+    display: block;
+    width: 100%;
+    min-width: 340px;
+    height: auto;
+    overflow: visible;
+}
+
+.chart-grid-line {
+    stroke: var(--border);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+}
+
+.chart-axis-label {
+    fill: var(--muted);
+    font-size: 10px;
+}
+
+.chart-series-line {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.chart-series-line.income {
+    stroke: var(--green);
+}
+
+.chart-series-line.expense {
+    stroke: var(--red);
+}
+
+.chart-series-line.balance {
+    stroke: var(--primary);
+}
+
+.chart-point {
+    stroke: #ffffff;
+    stroke-width: 2;
+}
+
+.chart-point.income {
+    fill: var(--green);
+}
+
+.chart-point.expense {
+    fill: var(--red);
+}
+
+.chart-point.balance {
+    fill: var(--primary);
+}
+
+@media (max-width: 1000px) {
+    .charts-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+}
+
+@media (max-width: 760px) {
+    .charts-grid {
+        margin-bottom: 16px;
+    }
+}

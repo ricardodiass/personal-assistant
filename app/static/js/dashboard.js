@@ -10,6 +10,8 @@ const expensesElement = document.getElementById("total-expenses");
 const balanceElement = document.getElementById("monthly-balance");
 const categoriesElement = document.getElementById("categories-list");
 const budgetsElement = document.getElementById("budgets-list");
+const categoryChartElement = document.getElementById("category-chart");
+const trendChartElement = document.getElementById("trend-chart");
 
 const transactionForm = document.getElementById("transaction-form");
 const transactionDateInput = document.getElementById("transaction-date");
@@ -341,6 +343,315 @@ function renderBudgets(budgets) {
     }
 }
 
+
+function renderCategoryChart(categories, totalExpenses) {
+    categoryChartElement.replaceChildren();
+
+    if (!categories.length) {
+        categoryChartElement.append(
+            createElement(
+                "p",
+                "empty-state",
+                "Não há despesas registradas neste mês.",
+            ),
+        );
+        return;
+    }
+
+    const largestCategory = Math.max(
+        ...categories.map((item) => Number(item.total_despesas || 0)),
+        0,
+    );
+
+    for (const category of categories) {
+        const total = Number(category.total_despesas || 0);
+        const share = totalExpenses > 0
+            ? (total / totalExpenses) * 100
+            : 0;
+
+        const row = createElement("div", "chart-category-row");
+        const heading = createElement("div", "chart-category-heading");
+
+        heading.append(
+            createElement(
+                "span",
+                "chart-category-name",
+                category.category,
+            ),
+            createElement(
+                "span",
+                "chart-category-value",
+                formatCurrency(total),
+            ),
+        );
+
+        const track = createElement("div", "chart-category-track");
+        track.setAttribute("role", "progressbar");
+        track.setAttribute(
+            "aria-label",
+            `Despesas da categoria ${category.category}`,
+        );
+        track.setAttribute("aria-valuemin", "0");
+        track.setAttribute("aria-valuemax", "100");
+
+        const width = largestCategory > 0
+            ? Math.min((total / largestCategory) * 100, 100)
+            : 0;
+
+        track.setAttribute("aria-valuenow", String(width));
+
+        const fill = createElement("div", "chart-category-fill");
+        fill.style.width = `${width}%`;
+        track.append(fill);
+
+        row.append(
+            heading,
+            track,
+            createElement(
+                "div",
+                "chart-category-meta",
+                `${formatPercentage(share)} das despesas do mês`,
+            ),
+        );
+
+        categoryChartElement.append(row);
+    }
+}
+
+function createSvgElement(tag, attributes = {}, text = null) {
+    const element = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        tag,
+    );
+
+    for (const [name, value] of Object.entries(attributes)) {
+        element.setAttribute(name, String(value));
+    }
+
+    if (text !== null) {
+        element.textContent = String(text);
+    }
+
+    return element;
+}
+
+function formatCompactCurrency(value) {
+    const formatted = new Intl.NumberFormat("pt-BR", {
+        notation: "compact",
+        maximumFractionDigits: 1,
+    }).format(value);
+
+    return `R$ ${formatted}`;
+}
+
+function renderTrendChart(history) {
+    trendChartElement.replaceChildren();
+
+    if (!history.length) {
+        trendChartElement.append(
+            createElement(
+                "p",
+                "empty-state",
+                "Não há dados disponíveis para o período.",
+            ),
+        );
+        return;
+    }
+
+    const width = 440;
+    const height = 265;
+    const left = 64;
+    const right = 14;
+    const top = 18;
+    const bottom = 42;
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+
+    const series = [
+        {
+            key: "total_receitas",
+            label: "Receitas",
+            className: "income",
+        },
+        {
+            key: "total_despesas",
+            label: "Despesas",
+            className: "expense",
+        },
+        {
+            key: "saldo",
+            label: "Saldo",
+            className: "balance",
+        },
+    ];
+
+    const values = history.flatMap((item) =>
+        series.map((itemSeries) => Number(item[itemSeries.key] || 0)),
+    );
+
+    let minValue = Math.min(0, ...values);
+    let maxValue = Math.max(0, ...values);
+
+    if (minValue === maxValue) {
+        maxValue = minValue + 1;
+    }
+
+    const padding = (maxValue - minValue) * 0.08;
+    minValue -= padding;
+    maxValue += padding;
+
+    const x = (index) => history.length === 1
+        ? left + plotWidth / 2
+        : left + (index / (history.length - 1)) * plotWidth;
+
+    const y = (value) =>
+        top + ((maxValue - value) / (maxValue - minValue)) * plotHeight;
+
+    const svg = createSvgElement("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        role: "img",
+        "aria-label": "Evolução mensal das receitas, despesas e saldo",
+        preserveAspectRatio: "xMidYMid meet",
+    });
+
+    svg.append(
+        createSvgElement(
+            "title",
+            {},
+            "Receitas, despesas e saldo nos últimos seis meses",
+        ),
+    );
+
+    // Linhas horizontais, incluindo os valores do eixo vertical.
+    for (let index = 0; index <= 4; index += 1) {
+        const value = maxValue - (
+            (maxValue - minValue) * index / 4
+        );
+        const positionY = y(value);
+
+        svg.append(
+            createSvgElement("line", {
+                x1: left,
+                y1: positionY,
+                x2: width - right,
+                y2: positionY,
+                class: "chart-grid-line",
+            }),
+            createSvgElement(
+                "text",
+                {
+                    x: left - 8,
+                    y: positionY + 3,
+                    "text-anchor": "end",
+                    class: "chart-axis-label",
+                },
+                formatCompactCurrency(value),
+            ),
+        );
+    }
+
+    // Rótulos dos meses no eixo horizontal.
+    history.forEach((item, index) => {
+        svg.append(
+            createSvgElement(
+                "text",
+                {
+                    x: x(index),
+                    y: height - 12,
+                    "text-anchor": "middle",
+                    class: "chart-axis-label",
+                },
+                item.label,
+            ),
+        );
+    });
+
+    // Uma linha e seus pontos para cada indicador financeiro.
+    for (const itemSeries of series) {
+        const points = history.map((item, index) => ({
+            x: x(index),
+            y: y(Number(item[itemSeries.key] || 0)),
+            value: Number(item[itemSeries.key] || 0),
+            label: item.label,
+        }));
+
+        const pathData = points.map((point, index) =>
+            `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`,
+        ).join(" ");
+
+        svg.append(
+            createSvgElement("path", {
+                d: pathData,
+                class: `chart-series-line ${itemSeries.className}`,
+            }),
+        );
+
+        for (const point of points) {
+            const circle = createSvgElement("circle", {
+                cx: point.x,
+                cy: point.y,
+                r: 4,
+                class: `chart-point ${itemSeries.className}`,
+            });
+
+            circle.append(
+                createSvgElement(
+                    "title",
+                    {},
+                    `${itemSeries.label} — ${point.label}: ${
+                        formatCurrency(point.value)
+                    }`,
+                ),
+            );
+
+            svg.append(circle);
+        }
+    }
+
+    trendChartElement.append(svg);
+}
+
+async function loadMonthlyHistory(year, month) {
+    const params = new URLSearchParams({
+        year: String(year),
+        month: String(month),
+    });
+
+    try {
+        const response = await fetch(
+            `/dashboard/history?${params.toString()}`,
+            {
+                headers: {
+                    Accept: "application/json",
+                },
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível carregar a evolução mensal.",
+                ),
+            );
+        }
+
+        const history = await response.json();
+        renderTrendChart(history);
+    } catch (error) {
+        console.error("Erro ao carregar o histórico mensal:", error);
+
+        trendChartElement.replaceChildren();
+        trendChartElement.append(
+            createElement(
+                "p",
+                "empty-state",
+                "Não foi possível carregar o gráfico de evolução mensal.",
+            ),
+        );
+    }
+}
+
 function renderDashboard(data) {
     const income = Number(data.total_receitas || 0);
     const expenses = Number(data.total_despesas || 0);
@@ -355,6 +666,7 @@ function renderDashboard(data) {
         : "var(--green)";
 
     renderCategories(data.gastos_por_categoria || [], expenses);
+    renderCategoryChart(data.gastos_por_categoria || [], expenses);
     renderBudgets(data.orcamentos || []);
 }
 
@@ -612,7 +924,10 @@ async function loadDashboard() {
             } de ${year} atualizados.`,
         );
 
-        await loadTransactions(year, month);
+        await Promise.all([
+            loadTransactions(year, month),
+            loadMonthlyHistory(year, month),
+        ]);
     } catch (error) {
         console.error("Erro ao carregar o painel financeiro:", error);
 
