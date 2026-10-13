@@ -29,3 +29,36 @@ def test_dashboard_javascript_loads():
     assert response.status_code == 200
     assert "loadDashboard" in response.text
     assert "/dashboard/monthly?" in response.text
+
+
+def test_dashboard_page_includes_transaction_form():
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+
+    for element_id in [
+        "transaction-form",
+        "transaction-type",
+        "transaction-amount",
+        "transaction-description",
+        "transaction-category",
+        "transaction-date",
+        "save-transaction-button",
+        "transaction-form-message",
+    ]:
+        assert f'id="{element_id}"' in response.text
+
+
+def test_dashboard_javascript_handles_transaction_submission():
+    response = client.get("/static/js/dashboard.js")
+
+    assert response.status_code == 200
+
+    javascript = response.text
+
+    assert 'fetch("/transactions/"' in javascript
+    assert 'method: "POST"' in javascript
+    assert "transactionForm.addEventListener" in javascript
+    assert "response.ok" in javascript
+    assert "Movimentação salva com sucesso!" in javascript
+    assert "Não foi possível salvar a movimentação." in javascript
