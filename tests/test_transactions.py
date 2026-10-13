@@ -187,3 +187,73 @@ def test_monthly_summary_rejects_invalid_month():
     )
 
     assert response.status_code == 422
+
+
+def test_filter_transactions_by_type_category_and_date(
+    created_transaction_ids,
+):
+    matching = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Compra filtrada de teste",
+            "amount": "45.90",
+            "category": "CategoriaFiltroTeste",
+            "transaction_date": "2098-10-15",
+        },
+        created_transaction_ids,
+    )
+
+    create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita fora do filtro",
+            "amount": "500.00",
+            "category": "CategoriaFiltroTeste",
+            "transaction_date": "2098-10-15",
+        },
+        created_transaction_ids,
+    )
+
+    create_transaction(
+        {
+            "type": "despesa",
+            "description": "Despesa fora do período",
+            "amount": "30.00",
+            "category": "OutraCategoria",
+            "transaction_date": "2098-11-15",
+        },
+        created_transaction_ids,
+    )
+
+    response = client.get(
+        "/transactions/",
+        params={
+            "tipo": "despesa",
+            "categoria": "CategoriaFiltroTeste",
+            "data_inicio": "2098-10-01",
+            "data_fim": "2098-10-31",
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+    returned_ids = {transaction["id"] for transaction in data}
+
+    assert matching.status_code == 201
+    assert matching.json()["id"] in returned_ids
+    assert len(data) == 1
+    assert data[0]["type"] == "despesa"
+    assert data[0]["category"] == "CategoriaFiltroTeste"
+
+
+def test_filter_transactions_rejects_invalid_date_range():
+    response = client.get(
+        "/transactions/",
+        params={
+            "data_inicio": "2026-10-31",
+            "data_fim": "2026-10-01",
+        },
+    )
+
+    assert response.status_code == 422

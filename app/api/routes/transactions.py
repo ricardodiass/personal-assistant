@@ -2,10 +2,10 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models import TransactionModel
@@ -36,6 +36,14 @@ class TransactionResponse(BaseModel):
     transaction_date: date
 
 
+class MonthlySummaryResponse(BaseModel):
+    year: int
+    month: int
+    total_receitas: Decimal
+    total_despesas: Decimal
+    saldo: Decimal
+
+
 @router.post("/", response_model=TransactionResponse, status_code=201)
 def create_transaction(
     data: TransactionCreate,
@@ -58,23 +66,40 @@ def create_transaction(
 
 @router.get("/", response_model=list[TransactionResponse])
 def list_transactions(
+    tipo: Literal["receita", "despesa"] | None = None,
+    categoria: str | None = Query(default=None, min_length=1, max_length=50),
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
     db: Session = Depends(get_db),
 ):
-    return (
-        db.query(TransactionModel)
-        .order_by(
-            TransactionModel.transaction_date.desc(),
-            TransactionModel.id.desc(),
+    if data_inicio and data_fim and data_inicio > data_fim:
+        raise HTTPException(
+            status_code=422,
+            detail="A data inicial não pode ser posterior à data final.",
         )
-        .all()
-    )
 
-class MonthlySummaryResponse(BaseModel):
-    year: int
-    month: int
-    total_receitas: Decimal
-    total_despesas: Decimal
-    saldo: Decimal
+    query = db.query(TransactionModel)
+
+    if tipo is not None:
+        query = query.filter(TransactionModel.type == tipo)
+
+    if categoria is not None:
+        query = query.filter(TransactionModel.category == categoria)
+
+    if data_inicio is not None:
+        query = query.filter(
+            TransactionModel.transaction_date >= data_inicio
+        )
+
+    if data_fim is not None:
+        query = query.filter(
+            TransactionModel.transaction_date <= data_fim
+        )
+
+    return query.order_by(
+        TransactionModel.transaction_date.desc(),
+        TransactionModel.id.desc(),
+    ).all()
 
 
 @router.get("/summary", response_model=MonthlySummaryResponse)
