@@ -368,6 +368,56 @@
                             Aguardando dados dos orçamentos...
                         </p>
                     </div>
+
+                    <div class="budget-form-divider"></div>
+
+                    <form id="budget-form" class="budget-form">
+                        <p class="eyebrow">NOVO ORÇAMENTO</p>
+
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="budget-category">Categoria</label>
+                                <input
+                                    id="budget-category"
+                                    name="category"
+                                    type="text"
+                                    maxlength="50"
+                                    placeholder="Ex.: Alimentação"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="budget-limit">Limite mensal (R$)</label>
+                                <input
+                                    id="budget-limit"
+                                    name="monthly_limit"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    placeholder="Ex.: 500,00"
+                                    required
+                                >
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button
+                                id="save-budget-button"
+                                class="button-primary"
+                                type="submit"
+                            >
+                                Salvar orçamento
+                            </button>
+
+                            <p
+                                id="budget-form-message"
+                                class="form-feedback"
+                                role="status"
+                                aria-live="polite"
+                            ></p>
+                        </div>
+                    </form>
                 </section>
             </div>
 

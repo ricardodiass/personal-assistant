@@ -19,6 +19,11 @@ const saveTransactionButton = document.getElementById(
 const transactionFormMessage = document.getElementById(
     "transaction-form-message",
 );
+const budgetForm = document.getElementById("budget-form");
+const budgetCategoryInput = document.getElementById("budget-category");
+const budgetLimitInput = document.getElementById("budget-limit");
+const saveBudgetButton = document.getElementById("save-budget-button");
+const budgetFormMessage = document.getElementById("budget-form-message");
 const transactionsList = document.getElementById("transactions-list");
 const transactionsMessage = document.getElementById("transactions-message");
 const transactionTypeFilter = document.getElementById("transaction-type-filter");
@@ -111,6 +116,15 @@ function showTransactionMessage(text, type = "") {
 
     if (type) {
         transactionFormMessage.classList.add(type);
+    }
+}
+
+function showBudgetMessage(text, type = "") {
+    budgetFormMessage.textContent = text;
+    budgetFormMessage.className = "form-feedback";
+
+    if (type) {
+        budgetFormMessage.classList.add(type);
     }
 }
 
@@ -309,7 +323,20 @@ function renderBudgets(budgets) {
         const footer = createElement("div", "budget-meta");
         footer.append(createElement("span", "", remainingText));
 
-        row.append(heading, meta, track, footer);
+        const actions = createElement("div", "budget-actions");
+        const editButton = createElement(
+            "button",
+            "transaction-action-button",
+            "Alterar limite",
+        );
+
+        editButton.type = "button";
+        editButton.addEventListener("click", () => {
+            updateBudgetLimit(budget);
+        });
+
+        actions.append(editButton);
+        row.append(heading, meta, track, footer, actions);
         budgetsElement.append(row);
     }
 }
@@ -829,6 +856,145 @@ async function deleteTransaction(transaction) {
     }
 }
 
+async function submitBudget(event) {
+    event.preventDefault();
+
+    if (!budgetForm.reportValidity()) {
+        return;
+    }
+
+    const category = budgetCategoryInput.value.trim();
+    const monthlyLimit = Number(budgetLimitInput.value);
+    const year = Number(yearInput.value);
+    const month = Number(monthInput.value);
+
+    if (
+        !category
+        || category.length > 50
+        || !Number.isFinite(monthlyLimit)
+        || monthlyLimit <= 0
+        || !Number.isInteger(year)
+        || year < 2000
+        || year > 2100
+        || !Number.isInteger(month)
+        || month < 1
+        || month > 12
+    ) {
+        showBudgetMessage(
+            "Confira a categoria, o limite e o período selecionado.",
+            "error",
+        );
+        return;
+    }
+
+    saveBudgetButton.disabled = true;
+    saveBudgetButton.textContent = "Salvando...";
+    showBudgetMessage("Cadastrando orçamento...");
+
+    try {
+        const response = await fetch("/budgets/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({
+                category,
+                year,
+                month,
+                monthly_limit: monthlyLimit.toFixed(2),
+            }),
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível cadastrar o orçamento.",
+                ),
+            );
+        }
+
+        budgetForm.reset();
+        showBudgetMessage(
+            "Orçamento cadastrado com sucesso!",
+            "success",
+        );
+
+        await loadDashboard();
+    } catch (error) {
+        console.error("Erro ao cadastrar orçamento:", error);
+
+        showBudgetMessage(
+            error.message || "Erro ao cadastrar o orçamento.",
+            "error",
+        );
+    } finally {
+        saveBudgetButton.disabled = false;
+        saveBudgetButton.textContent = "Salvar orçamento";
+    }
+}
+
+async function updateBudgetLimit(budget) {
+    const answer = window.prompt(
+        `Novo limite mensal para "${budget.category}" (R$):`,
+        String(budget.monthly_limit),
+    );
+
+    if (answer === null) {
+        return;
+    }
+
+    const monthlyLimit = Number(answer.trim().replace(",", "."));
+
+    if (!Number.isFinite(monthlyLimit) || monthlyLimit <= 0) {
+        showBudgetMessage(
+            "Informe um limite maior que zero.",
+            "error",
+        );
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/budgets/${encodeURIComponent(budget.id)}`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                },
+                body: JSON.stringify({
+                    monthly_limit: monthlyLimit.toFixed(2),
+                }),
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível atualizar o limite.",
+                ),
+            );
+        }
+
+        showBudgetMessage(
+            "Limite atualizado com sucesso!",
+            "success",
+        );
+
+        await loadDashboard();
+    } catch (error) {
+        console.error("Erro ao atualizar orçamento:", error);
+
+        showBudgetMessage(
+            error.message || "Erro ao atualizar o limite.",
+            "error",
+        );
+    }
+}
+
 function initializeDashboard() {
     const now = new Date();
 
@@ -846,6 +1012,7 @@ function initializeDashboard() {
     });
 
     transactionForm.addEventListener("submit", submitTransaction);
+    budgetForm.addEventListener("submit", submitBudget);
     transactionTypeFilter.addEventListener("change", applyTransactionFilters);
     transactionCategoryFilter.addEventListener("change", applyTransactionFilters);
 

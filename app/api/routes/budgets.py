@@ -315,3 +315,33 @@ async def notify_budget_alert(
         "status": status,
         "percentual_utilizado": status_data["percentual_utilizado"],
     }
+
+
+class BudgetUpdate(BaseModel):
+    monthly_limit: Decimal = Field(
+        gt=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+
+
+@router.patch("/{budget_id}", response_model=BudgetResponse)
+def update_budget(
+    budget_id: str,
+    data: BudgetUpdate,
+    db: Session = Depends(get_db),
+):
+    budget = db.get(BudgetModel, budget_id)
+
+    if budget is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Orçamento não encontrado.",
+        )
+
+    budget.monthly_limit = data.monthly_limit
+
+    db.commit()
+    db.refresh(budget)
+
+    return budget

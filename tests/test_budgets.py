@@ -342,3 +342,56 @@ def test_notify_budget_simulates_alert_send(
     assert calls[0]["to"] == "5511999999999"
     assert "CategoriaNotificacaoAlerta" in calls[0]["body"]
     assert "80.00%" in calls[0]["body"]
+
+
+def test_update_budget_monthly_limit(created_records):
+    budget_response = create_budget(
+        {
+            "category": "CategoriaAtualizarLimite",
+            "year": 2097,
+            "month": 8,
+            "monthly_limit": "500.00",
+        },
+        created_records,
+    )
+
+    assert budget_response.status_code == 201
+    budget_id = budget_response.json()["id"]
+
+    response = client.patch(
+        f"/budgets/{budget_id}",
+        json={"monthly_limit": "800.00"},
+    )
+
+    assert response.status_code == 200
+    assert Decimal(response.json()["monthly_limit"]) == Decimal("800.00")
+
+    # Confirma que o novo limite foi persistido no banco.
+    with SessionLocal() as db:
+        updated_budget = db.get(BudgetModel, budget_id)
+
+        assert updated_budget is not None
+        assert updated_budget.monthly_limit == Decimal("800.00")
+
+
+def test_update_budget_rejects_zero_limit(created_records):
+    budget_response = create_budget(
+        {
+            "category": "CategoriaLimiteZero",
+            "year": 2097,
+            "month": 9,
+            "monthly_limit": "300.00",
+        },
+        created_records,
+    )
+
+    assert budget_response.status_code == 201
+
+    budget_id = budget_response.json()["id"]
+
+    response = client.patch(
+        f"/budgets/{budget_id}",
+        json={"monthly_limit": "0.00"},
+    )
+
+    assert response.status_code == 422
