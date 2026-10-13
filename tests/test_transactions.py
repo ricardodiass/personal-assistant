@@ -257,3 +257,117 @@ def test_filter_transactions_rejects_invalid_date_range():
     )
 
     assert response.status_code == 422
+
+
+def test_get_transaction(created_transaction_ids):
+    created = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Consulta individual",
+            "amount": "75.00",
+            "category": "Transporte",
+            "transaction_date": "2098-10-10",
+        },
+        created_transaction_ids,
+    )
+
+    assert created.status_code == 201
+
+    transaction_id = created.json()["id"]
+    response = client.get(f"/transactions/{transaction_id}")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == transaction_id
+    assert response.json()["description"] == "Consulta individual"
+
+
+def test_update_transaction(created_transaction_ids):
+    created = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Descrição original",
+            "amount": "50.00",
+            "category": "Outros",
+            "transaction_date": "2098-10-10",
+        },
+        created_transaction_ids,
+    )
+
+    assert created.status_code == 201
+    transaction_id = created.json()["id"]
+
+    response = client.patch(
+        f"/transactions/{transaction_id}",
+        json={
+            "description": "Descrição corrigida",
+            "amount": "65.50",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["description"] == "Descrição corrigida"
+    assert Decimal(response.json()["amount"]) == Decimal("65.50")
+    assert response.json()["category"] == "Outros"
+
+
+def test_delete_transaction(created_transaction_ids):
+    created = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Transação para excluir",
+            "amount": "20.00",
+            "category": "Outros",
+            "transaction_date": "2098-10-10",
+        },
+        created_transaction_ids,
+    )
+
+    assert created.status_code == 201
+    transaction_id = created.json()["id"]
+
+    response = client.delete(f"/transactions/{transaction_id}")
+
+    assert response.status_code == 204
+
+    # Confirma que a transação foi removida.
+    lookup = client.get(f"/transactions/{transaction_id}")
+    assert lookup.status_code == 404
+
+
+def test_transaction_not_found():
+    transaction_id = "id-inexistente"
+
+    get_response = client.get(f"/transactions/{transaction_id}")
+    patch_response = client.patch(
+        f"/transactions/{transaction_id}",
+        json={"description": "Nova descrição"},
+    )
+    delete_response = client.delete(f"/transactions/{transaction_id}")
+
+    assert get_response.status_code == 404
+    assert patch_response.status_code == 404
+    assert delete_response.status_code == 404
+
+
+def test_update_transaction_rejects_empty_body(
+    created_transaction_ids,
+):
+    created = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Teste de atualização vazia",
+            "amount": "30.00",
+            "category": "Outros",
+            "transaction_date": "2098-10-10",
+        },
+        created_transaction_ids,
+    )
+
+    assert created.status_code == 201
+
+    response = client.patch(
+        f"/transactions/{created.json()['id']}",
+        json={},
+    )
+
+    assert response.status_code == 422

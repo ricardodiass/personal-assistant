@@ -2,8 +2,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,31 @@ class TransactionCreate(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     category: str = Field(min_length=1, max_length=50)
     transaction_date: date = Field(default_factory=date.today)
+
+
+class TransactionUpdate(BaseModel):
+    type: Literal["receita", "despesa"] | None = None
+    description: str | None = Field(
+        default=None, min_length=1, max_length=200
+    )
+    amount: Decimal | None = Field(
+        default=None, gt=0, max_digits=12, decimal_places=2
+    )
+    category: str | None = Field(
+        default=None, min_length=1, max_length=50
+    )
+    transaction_date: date | None = None
+
+    @model_validator(mode="after")
+    def validate_update(self):
+        if not self.model_fields_set:
+            raise ValueError("Informe pelo menos um campo para atualizar.")
+
+        for field in self.model_fields_set:
+            if getattr(self, field) is None:
+                raise ValueError("Os campos enviados não podem ser nulos.")
+
+        return self
 
 
 class TransactionResponse(BaseModel):
@@ -144,3 +169,63 @@ def monthly_summary(
         "total_despesas": total_despesas,
         "saldo": total_receitas - total_despesas,
     }
+
+
+@router.get("/{transaction_id}", response_model=TransactionResponse)
+def get_transaction(
+    transaction_id: str,
+    db: Session = Depends(get_db),
+):
+    transaction = db.get(TransactionModel, transaction_id)
+
+    if transaction is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Transação não encontrada.",
+        )
+
+    return transaction
+
+
+@router.patch("/{transaction_id}", response_model=TransactionResponse)
+def update_transaction(
+    transaction_id: str,
+    data: TransactionUpdate,
+    db: Session = Depends(get_db),
+):
+    transaction = db.get(TransactionModel, transaction_id)
+
+    if transaction is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Transação não encontrada.",
+        )
+
+    changes = data.model_dump(exclude_unset=True)
+
+    for field, value in changes.items():
+        setattr(transaction, field, value)
+
+    db.commit()
+    db.refresh(transaction)
+
+    return transaction
+
+
+@router.delete("/{transaction_id}", status_code=204)
+def delete_transaction(
+    transaction_id: str,
+    db: Session = Depends(get_db),
+):
+    transaction = db.get(TransactionModel, transaction_id)
+
+    if transaction is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Transação não encontrada.",
+        )
+
+    db.delete(transaction)
+    db.commit()
+
+    return Response(status_code=204)
