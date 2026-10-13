@@ -19,6 +19,8 @@ const saveTransactionButton = document.getElementById(
 const transactionFormMessage = document.getElementById(
     "transaction-form-message",
 );
+const transactionsList = document.getElementById("transactions-list");
+const transactionsMessage = document.getElementById("transactions-message");
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -27,6 +29,10 @@ const currencyFormatter = new Intl.NumberFormat("pt-BR", {
 
 const numberFormatter = new Intl.NumberFormat("pt-BR", {
     maximumFractionDigits: 2,
+});
+
+const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "UTC",
 });
 
 const STATUS_LABELS = {
@@ -66,6 +72,26 @@ function createElement(tag, className, text) {
     return element;
 }
 
+async function readErrorMessage(response, fallback) {
+    try {
+        const data = await response.json();
+
+        if (typeof data.detail === "string") {
+            return data.detail;
+        }
+
+        if (Array.isArray(data.detail)) {
+            return data.detail
+                .map((item) => item.msg || "Campo inválido")
+                .join(" ");
+        }
+    } catch {
+        // Mantém a mensagem padrão quando a resposta não é JSON.
+    }
+
+    return fallback;
+}
+
 function showMessage(text, type = "") {
     messageElement.textContent = text;
     messageElement.className = "message visible";
@@ -73,11 +99,6 @@ function showMessage(text, type = "") {
     if (type) {
         messageElement.classList.add(type);
     }
-}
-
-function hideMessage() {
-    messageElement.textContent = "";
-    messageElement.className = "message";
 }
 
 function showTransactionMessage(text, type = "") {
@@ -103,6 +124,21 @@ function getLocalDateString() {
     const day = String(now.getDate()).padStart(2, "0");
 
     return `${year}-${month}-${day}`;
+}
+
+function formatTransactionDate(value) {
+    const parts = String(value).split("-").map(Number);
+
+    if (
+        parts.length !== 3
+        || parts.some((part) => !Number.isInteger(part))
+    ) {
+        return String(value);
+    }
+
+    return dateFormatter.format(
+        new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])),
+    );
 }
 
 function renderCategories(categories, totalExpenses) {
@@ -167,6 +203,7 @@ function renderCategories(categories, totalExpenses) {
             : 0;
 
         const meta = createElement("div", "category-meta");
+
         meta.append(
             createElement("span", "", quantityText),
             createElement(
@@ -237,6 +274,7 @@ function renderBudgets(budgets) {
         );
 
         const meta = createElement("div", "budget-meta");
+
         meta.append(
             createElement("span", "", `Gasto: ${formatCurrency(spent)}`),
             createElement("span", "", formatPercentage(percentage)),
@@ -256,6 +294,7 @@ function renderBudgets(budgets) {
             "div",
             `progress-fill ${getBudgetProgressClass(status)}`,
         );
+
         fill.style.width = `${safePercentage}%`;
         track.append(fill);
 
@@ -286,6 +325,156 @@ function renderDashboard(data) {
 
     renderCategories(data.gastos_por_categoria || [], expenses);
     renderBudgets(data.orcamentos || []);
+}
+
+function renderTransactions(transactions) {
+    transactionsList.replaceChildren();
+
+    if (!transactions.length) {
+        const row = createElement("tr", "");
+        const cell = createElement(
+            "td",
+            "empty-state",
+            "Nenhuma movimentação registrada neste mês.",
+        );
+
+        cell.colSpan = 6;
+        row.append(cell);
+        transactionsList.append(row);
+        return;
+    }
+
+    for (const transaction of transactions) {
+        const isIncome = transaction.type === "receita";
+        const typeClass = isIncome ? "income" : "expense";
+        const typeLabel = isIncome ? "Receita" : "Despesa";
+
+        const row = createElement("tr", "");
+
+        row.append(
+            createElement(
+                "td",
+                "",
+                formatTransactionDate(transaction.transaction_date),
+            ),
+            createElement(
+                "td",
+                "transaction-description",
+                transaction.description,
+            ),
+            createElement("td", "", transaction.category),
+        );
+
+        const typeCell = createElement("td", "");
+        typeCell.append(
+            createElement(
+                "span",
+                `transaction-type ${typeClass}`,
+                typeLabel,
+            ),
+        );
+        row.append(typeCell);
+
+        row.append(
+            createElement(
+                "td",
+                `transaction-amount ${typeClass}`,
+                `${isIncome ? "+" : "−"} ${formatCurrency(transaction.amount)}`,
+            ),
+        );
+
+        const actionsCell = createElement("td", "");
+        const actions = createElement("div", "transaction-actions");
+
+        const editButton = createElement(
+            "button",
+            "transaction-action-button",
+            "Editar",
+        );
+        editButton.type = "button";
+        editButton.setAttribute(
+            "aria-label",
+            `Editar ${transaction.description}`,
+        );
+        editButton.addEventListener("click", () => {
+            editTransaction(transaction);
+        });
+
+        const deleteButton = createElement(
+            "button",
+            "transaction-action-button delete",
+            "Excluir",
+        );
+        deleteButton.type = "button";
+        deleteButton.setAttribute(
+            "aria-label",
+            `Excluir ${transaction.description}`,
+        );
+        deleteButton.addEventListener("click", () => {
+            deleteTransaction(transaction);
+        });
+
+        actions.append(editButton, deleteButton);
+        actionsCell.append(actions);
+        row.append(actionsCell);
+
+        transactionsList.append(row);
+    }
+}
+
+async function loadTransactions(year, month) {
+    transactionsMessage.textContent = "Carregando movimentações...";
+    transactionsList.replaceChildren();
+
+    const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const endDate = `${year}-${String(month).padStart(2, "0")}-${lastDay}`;
+
+    const params = new URLSearchParams({
+        data_inicio: startDate,
+        data_fim: endDate,
+    });
+
+    try {
+        const response = await fetch(`/transactions/?${params.toString()}`, {
+            headers: {
+                Accept: "application/json",
+            },
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível carregar as movimentações.",
+                ),
+            );
+        }
+
+        const transactions = await response.json();
+
+        renderTransactions(transactions);
+        transactionsMessage.textContent =
+            `${transactions.length} movimentação(ões) encontrada(s).`;
+    } catch (error) {
+        console.error("Erro ao carregar movimentações:", error);
+
+        transactionsList.replaceChildren();
+
+        const row = createElement("tr", "");
+        const cell = createElement(
+            "td",
+            "empty-state",
+            "Não foi possível carregar as movimentações.",
+        );
+
+        cell.colSpan = 6;
+        row.append(cell);
+        transactionsList.append(row);
+
+        transactionsMessage.textContent =
+            "Verifique a conexão com a API e tente novamente.";
+    }
 }
 
 async function loadDashboard() {
@@ -337,11 +526,10 @@ async function loadDashboard() {
                 monthInput.options[monthInput.selectedIndex].text
             } de ${year} atualizados.`,
         );
+
+        await loadTransactions(year, month);
     } catch (error) {
-        console.error(
-            "Erro ao carregar o painel financeiro:",
-            error,
-        );
+        console.error("Erro ao carregar o painel financeiro:", error);
 
         showMessage(
             "Não foi possível carregar os dados. Verifique se a API está funcionando e tente novamente.",
@@ -385,7 +573,6 @@ async function submitTransaction(event) {
 
     saveTransactionButton.disabled = true;
     saveTransactionButton.textContent = "Salvando...";
-
     showTransactionMessage("Enviando movimentação...");
 
     try {
@@ -399,23 +586,12 @@ async function submitTransaction(event) {
         });
 
         if (!response.ok) {
-            let errorMessage = "Não foi possível salvar a movimentação.";
-
-            try {
-                const errorData = await response.json();
-
-                if (typeof errorData.detail === "string") {
-                    errorMessage = errorData.detail;
-                } else if (Array.isArray(errorData.detail)) {
-                    errorMessage = errorData.detail
-                        .map((item) => item.msg)
-                        .join(" ");
-                }
-            } catch {
-                // Mantém a mensagem padrão se a resposta não for JSON.
-            }
-
-            throw new Error(errorMessage);
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível salvar a movimentação.",
+                ),
+            );
         }
 
         showTransactionMessage(
@@ -423,11 +599,9 @@ async function submitTransaction(event) {
             "success",
         );
 
-        // Limpa os campos e prepara a data para o próximo lançamento.
         transactionForm.reset();
         transactionDateInput.value = getLocalDateString();
 
-        // Mostra automaticamente o mês da transação recém-cadastrada.
         const [year, month] = transaction.transaction_date
             .split("-")
             .map(Number);
@@ -435,13 +609,9 @@ async function submitTransaction(event) {
         yearInput.value = String(year);
         monthInput.value = String(month);
 
-        // Atualiza os totais, as categorias e os orçamentos.
         await loadDashboard();
     } catch (error) {
-        console.error(
-            "Erro ao salvar a movimentação:",
-            error,
-        );
+        console.error("Erro ao salvar a movimentação:", error);
 
         showTransactionMessage(
             error.message || "Erro ao salvar a movimentação.",
@@ -450,6 +620,154 @@ async function submitTransaction(event) {
     } finally {
         saveTransactionButton.disabled = false;
         saveTransactionButton.textContent = "Salvar movimentação";
+    }
+}
+
+async function editTransaction(transaction) {
+    const type = window.prompt(
+        "Tipo: digite receita ou despesa.",
+        transaction.type,
+    );
+
+    if (type === null) {
+        return;
+    }
+
+    const normalizedType = type.trim().toLowerCase();
+
+    if (!["receita", "despesa"].includes(normalizedType)) {
+        window.alert("O tipo deve ser receita ou despesa.");
+        return;
+    }
+
+    const description = window.prompt(
+        "Descrição:",
+        transaction.description,
+    );
+
+    if (description === null) {
+        return;
+    }
+
+    const amountText = window.prompt(
+        "Valor (use ponto ou vírgula para os centavos):",
+        String(transaction.amount),
+    );
+
+    if (amountText === null) {
+        return;
+    }
+
+    const normalizedAmount = amountText.trim().replace(",", ".");
+    const amount = Number(normalizedAmount);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+        window.alert("Informe um valor maior que zero.");
+        return;
+    }
+
+    const category = window.prompt(
+        "Categoria:",
+        transaction.category,
+    );
+
+    if (category === null) {
+        return;
+    }
+
+    const transactionDate = window.prompt(
+        "Data no formato AAAA-MM-DD:",
+        transaction.transaction_date,
+    );
+
+    if (transactionDate === null) {
+        return;
+    }
+
+    if (
+        !description.trim()
+        || !category.trim()
+        || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)
+    ) {
+        window.alert("Confira a descrição, a categoria e a data informadas.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/transactions/${encodeURIComponent(transaction.id)}`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                },
+                body: JSON.stringify({
+                    type: normalizedType,
+                    description: description.trim(),
+                    amount: amount.toFixed(2),
+                    category: category.trim(),
+                    transaction_date: transactionDate,
+                }),
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível atualizar a movimentação.",
+                ),
+            );
+        }
+
+        transactionsMessage.textContent =
+            "Movimentação atualizada com sucesso.";
+
+        await loadDashboard();
+    } catch (error) {
+        console.error("Erro ao editar movimentação:", error);
+
+        transactionsMessage.textContent =
+            error.message || "Erro ao atualizar a movimentação.";
+    }
+}
+
+async function deleteTransaction(transaction) {
+    const confirmed = window.confirm(
+        `Deseja realmente excluir "${transaction.description}"? Esta ação não pode ser desfeita.`,
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/transactions/${encodeURIComponent(transaction.id)}`,
+            {
+                method: "DELETE",
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível excluir a movimentação.",
+                ),
+            );
+        }
+
+        transactionsMessage.textContent =
+            "Movimentação excluída com sucesso.";
+
+        await loadDashboard();
+    } catch (error) {
+        console.error("Erro ao excluir movimentação:", error);
+
+        transactionsMessage.textContent =
+            error.message || "Erro ao excluir a movimentação.";
     }
 }
 

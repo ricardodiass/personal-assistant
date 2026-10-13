@@ -799,3 +799,143 @@ h2 {
         width: 100%;
     }
 }
+
+/* Histórico de movimentações financeiras */
+.transaction-history-panel {
+    margin-bottom: 22px;
+    scroll-margin-top: 24px;
+}
+
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.transactions-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.transactions-table th {
+    padding: 13px 12px;
+    border-bottom: 1px solid var(--border);
+    background: #f8f9fc;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+}
+
+.transactions-table th:first-child {
+    border-radius: 8px 0 0 0;
+}
+
+.transactions-table th:last-child {
+    border-radius: 0 8px 0 0;
+}
+
+.transactions-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid var(--border);
+    color: #465066;
+    font-size: 12px;
+}
+
+.transactions-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.transactions-table tbody tr:hover {
+    background: #fafaff;
+}
+
+.transaction-description {
+    color: var(--text) !important;
+    font-weight: 650;
+}
+
+.transaction-amount {
+    font-weight: 750;
+}
+
+.transaction-amount.income {
+    color: var(--green) !important;
+}
+
+.transaction-amount.expense {
+    color: var(--red) !important;
+}
+
+.transaction-type {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 750;
+}
+
+.transaction-type.income {
+    background: var(--green-light);
+    color: var(--green);
+}
+
+.transaction-type.expense {
+    background: var(--red-light);
+    color: var(--red);
+}
+
+.transaction-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.transaction-action-button {
+    min-height: 30px;
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #ffffff;
+    color: #505a70;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.transaction-action-button:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.transaction-action-button.delete {
+    color: var(--red);
+}
+
+.transaction-action-button.delete:hover {
+    border-color: var(--red);
+    background: var(--red-light);
+}
+
+.transaction-action-button:disabled {
+    cursor: wait;
+    opacity: .6;
+}
+
+.transactions-table .empty-state {
+    padding: 25px 12px;
+    border: 0;
+    white-space: normal;
+    text-align: center;
+}
+
+@media (max-width: 760px) {
+    .transaction-history-panel {
+        margin-bottom: 16px;
+    }
+
+    .transactions-table {
+        min-width: 650px;
+    }
+}

@@ -280,6 +280,43 @@
                 </article>
             </section>
 
+
+            <section class="panel transaction-history-panel" id="transactions">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">HISTÓRICO FINANCEIRO</p>
+                        <h2>Últimas movimentações</h2>
+                    </div>
+
+                    <span class="panel-symbol" aria-hidden="true">↕</span>
+                </div>
+
+                <p id="transactions-message" class="form-feedback"
+                   role="status" aria-live="polite"></p>
+
+                <div class="table-container">
+                    <table class="transactions-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Data</th>
+                                <th scope="col">Descrição</th>
+                                <th scope="col">Categoria</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col">Valor</th>
+                                <th scope="col">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-list">
+                            <tr>
+                                <td colspan="6" class="empty-state">
+                                    Carregando movimentações...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
             <div class="content-grid">
                 <section class="panel" id="categories">
                     <div class="panel-header">
