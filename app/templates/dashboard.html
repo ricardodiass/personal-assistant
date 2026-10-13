@@ -291,6 +291,24 @@
                     <span class="panel-symbol" aria-hidden="true">↕</span>
                 </div>
 
+                <div class="transaction-filters">
+                    <div class="form-field">
+                        <label for="transaction-type-filter">Tipo</label>
+                        <select id="transaction-type-filter">
+                            <option value="">Todos os tipos</option>
+                            <option value="receita">Receitas</option>
+                            <option value="despesa">Despesas</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="transaction-category-filter">Categoria</label>
+                        <select id="transaction-category-filter">
+                            <option value="">Todas as categorias</option>
+                        </select>
+                    </div>
+                </div>
+
                 <p id="transactions-message" class="form-feedback"
                    role="status" aria-live="polite"></p>
 

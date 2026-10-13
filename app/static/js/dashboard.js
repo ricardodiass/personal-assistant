@@ -21,6 +21,10 @@ const transactionFormMessage = document.getElementById(
 );
 const transactionsList = document.getElementById("transactions-list");
 const transactionsMessage = document.getElementById("transactions-message");
+const transactionTypeFilter = document.getElementById("transaction-type-filter");
+const transactionCategoryFilter = document.getElementById("transaction-category-filter");
+
+let currentTransactions = [];
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -327,6 +331,58 @@ function renderDashboard(data) {
     renderBudgets(data.orcamentos || []);
 }
 
+function populateCategoryFilter(transactions) {
+    const previousCategory = transactionCategoryFilter.value;
+
+    const categories = [
+        ...new Set(
+            transactions
+                .map((transaction) => transaction.category)
+                .filter(Boolean),
+        ),
+    ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+    transactionCategoryFilter.replaceChildren();
+
+    const allOption = createElement(
+        "option",
+        "",
+        "Todas as categorias",
+    );
+    allOption.value = "";
+    transactionCategoryFilter.append(allOption);
+
+    for (const category of categories) {
+        const option = createElement("option", "", category);
+        option.value = category;
+        transactionCategoryFilter.append(option);
+    }
+
+    transactionCategoryFilter.value = categories.includes(previousCategory)
+        ? previousCategory
+        : "";
+}
+
+function applyTransactionFilters() {
+    const selectedType = transactionTypeFilter.value;
+    const selectedCategory = transactionCategoryFilter.value;
+
+    const filteredTransactions = currentTransactions.filter((transaction) => {
+        const matchesType =
+            !selectedType || transaction.type === selectedType;
+        const matchesCategory =
+            !selectedCategory || transaction.category === selectedCategory;
+
+        return matchesType && matchesCategory;
+    });
+
+    renderTransactions(filteredTransactions);
+
+    transactionsMessage.textContent =
+        `Exibindo ${filteredTransactions.length} de ` +
+        `${currentTransactions.length} movimentação(ões).`;
+}
+
 function renderTransactions(transactions) {
     transactionsList.replaceChildren();
 
@@ -453,12 +509,14 @@ async function loadTransactions(year, month) {
 
         const transactions = await response.json();
 
-        renderTransactions(transactions);
-        transactionsMessage.textContent =
-            `${transactions.length} movimentação(ões) encontrada(s).`;
+        currentTransactions = transactions;
+        populateCategoryFilter(currentTransactions);
+        applyTransactionFilters();
     } catch (error) {
         console.error("Erro ao carregar movimentações:", error);
 
+        currentTransactions = [];
+        populateCategoryFilter([]);
         transactionsList.replaceChildren();
 
         const row = createElement("tr", "");
@@ -788,6 +846,8 @@ function initializeDashboard() {
     });
 
     transactionForm.addEventListener("submit", submitTransaction);
+    transactionTypeFilter.addEventListener("change", applyTransactionFilters);
+    transactionCategoryFilter.addEventListener("change", applyTransactionFilters);
 
     loadDashboard();
 }
