@@ -120,3 +120,70 @@ def test_reject_invalid_transaction_type():
     )
 
     assert response.status_code == 422
+
+
+
+def test_monthly_summary(created_transaction_ids):
+    year = 2099
+    month = 10
+
+    # Obtém os totais existentes antes do teste.
+    baseline = client.get(
+        "/transactions/summary",
+        params={"year": year, "month": month},
+    )
+    assert baseline.status_code == 200
+    initial = baseline.json()
+
+    # Cria uma receita e uma despesa no mês testado.
+    income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita para teste do resumo",
+            "amount": "1000.00",
+            "category": "Outros",
+            "transaction_date": "2099-10-10",
+        },
+        created_transaction_ids,
+    )
+
+    expense = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Despesa para teste do resumo",
+            "amount": "250.00",
+            "category": "Outros",
+            "transaction_date": "2099-10-15",
+        },
+        created_transaction_ids,
+    )
+
+    assert income.status_code == 201
+    assert expense.status_code == 201
+
+    response = client.get(
+        "/transactions/summary",
+        params={"year": year, "month": month},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+    assert Decimal(data["total_receitas"]) == (
+        Decimal(initial["total_receitas"]) + Decimal("1000.00")
+    )
+    assert Decimal(data["total_despesas"]) == (
+        Decimal(initial["total_despesas"]) + Decimal("250.00")
+    )
+    assert Decimal(data["saldo"]) == (
+        Decimal(initial["saldo"]) + Decimal("750.00")
+    )
+
+
+def test_monthly_summary_rejects_invalid_month():
+    response = client.get(
+        "/transactions/summary",
+        params={"year": 2026, "month": 13},
+    )
+
+    assert response.status_code == 422
