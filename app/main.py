@@ -1,19 +1,31 @@
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 
 from app.api.routes.health import router as health_router
-from app.core.settings import settings
 from app.api.routes.webhook import router as webhook_router
 from app.api.routes.tasks import router as tasks_router
 from app.api.routes.transactions import router as transactions_router
 from app.api.routes.budgets import router as budgets_router
 from app.api.routes.dashboard import router as dashboard_router
+from app.core.settings import settings
+
 
 app = FastAPI(
     title=settings.app_name,
     description="Assistente pessoal integrado ao WhatsApp",
     version="0.1.0",
     debug=settings.app_debug,
+)
+
+templates = Jinja2Templates(directory="app/templates")
+
+app.mount(
+    "/static",
+    StaticFiles(directory="app/static"),
+    name="static",
 )
 
 
@@ -24,6 +36,15 @@ def home():
         "status": "online",
         "environment": settings.app_env,
     }
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={},
+    )
 
 
 app.include_router(health_router)

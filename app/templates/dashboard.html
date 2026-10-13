@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101827">
+    <meta
+        name="description"
+        content="Painel financeiro mensal do Personal Assistant."
+    >
+    <title>Painel Financeiro | Personal Assistant</title>
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/dashboard.css') }}"
+    >
+    <script
+        src="{{ url_for('static', path='js/dashboard.js') }}"
+        defer
+    ></script>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <a href="/" class="brand" aria-label="Personal Assistant - início">
+                <span class="brand-icon">PA</span>
+                <span>
+                    <strong>Personal</strong>
+                    <small>ASSISTANT</small>
+                </span>
+            </a>
+
+            <nav class="navigation" aria-label="Navegação principal">
+                <span class="nav-label">MENU PRINCIPAL</span>
+                <a href="#overview" class="nav-item active">
+                    <span aria-hidden="true">▦</span>
+                    Visão geral
+                </a>
+                <a href="#categories" class="nav-item">
+                    <span aria-hidden="true">◷</span>
+                    Gastos por categoria
+                </a>
+                <a href="#budgets" class="nav-item">
+                    <span aria-hidden="true">◎</span>
+                    Orçamentos
+                </a>
+                <a href="/docs" class="nav-item">
+                    <span aria-hidden="true">⌘</span>
+                    API do projeto
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <span class="status-dot"></span>
+                API do projeto
+                <small>Backend FastAPI</small>
+            </div>
+        </aside>
+
+        <main class="main-content" id="overview">
+            <header class="page-header">
+                <div>
+                    <p class="eyebrow">SUAS FINANÇAS, EM UM SÓ LUGAR</p>
+                    <h1>Painel financeiro</h1>
+                    <p class="subtitle">
+                        Acompanhe seu dinheiro e mantenha seu orçamento sob controle.
+                    </p>
+                </div>
+
+                <div class="period-control">
+                    <label for="month">Período de análise</label>
+                    <div class="period-fields">
+                        <select id="month" name="month">
+                            <option value="1">Janeiro</option>
+                            <option value="2">Fevereiro</option>
+                            <option value="3">Março</option>
+                            <option value="4">Abril</option>
+                            <option value="5">Maio</option>
+                            <option value="6">Junho</option>
+                            <option value="7">Julho</option>
+                            <option value="8">Agosto</option>
+                            <option value="9">Setembro</option>
+                            <option value="10">Outubro</option>
+                            <option value="11">Novembro</option>
+                            <option value="12">Dezembro</option>
+                        </select>
+                        <input
+                            id="year"
+                            name="year"
+                            type="number"
+                            min="2000"
+                            max="2100"
+                            aria-label="Ano"
+                        >
+                        <button id="refresh-button" class="button-primary" type="button">
+                            Atualizar
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <div id="dashboard-message" class="message" role="status" aria-live="polite">
+                Preparando seu painel financeiro...
+            </div>
+
+            <section class="metrics-grid" aria-label="Resumo financeiro">
+                <article class="metric-card">
+                    <div class="metric-heading">
+                        <span>Receitas do mês</span>
+                        <span class="metric-icon income-icon" aria-hidden="true">↗</span>
+                    </div>
+                    <p id="total-income" class="metric-value">R$ 0,00</p>
+                    <p class="metric-description">Total de entradas registradas</p>
+                </article>
+
+                <article class="metric-card">
+                    <div class="metric-heading">
+                        <span>Despesas do mês</span>
+                        <span class="metric-icon expense-icon" aria-hidden="true">↘</span>
+                    </div>
+                    <p id="total-expenses" class="metric-value">R$ 0,00</p>
+                    <p class="metric-description">Total de saídas registradas</p>
+                </article>
+
+                <article class="metric-card balance-card">
+                    <div class="metric-heading">
+                        <span>Saldo do mês</span>
+                        <span class="metric-icon balance-icon" aria-hidden="true">＝</span>
+                    </div>
+                    <p id="monthly-balance" class="metric-value">R$ 0,00</p>
+                    <p class="metric-description">Receitas menos despesas</p>
+                </article>
+            </section>
+
+            <div class="content-grid">
+                <section class="panel" id="categories">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">VISÃO DOS GASTOS</p>
+                            <h2>Despesas por categoria</h2>
+                        </div>
+                        <span class="panel-symbol" aria-hidden="true">◷</span>
+                    </div>
+
+                    <div id="categories-list" class="categories-list">
+                        <p class="empty-state">Aguardando dados financeiros...</p>
+                    </div>
+                </section>
+
+                <section class="panel" id="budgets">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">ACOMPANHAMENTO</p>
+                            <h2>Seus orçamentos</h2>
+                        </div>
+                        <span class="panel-symbol" aria-hidden="true">◎</span>
+                    </div>
+
+                    <div id="budgets-list" class="budgets-list">
+                        <p class="empty-state">Aguardando dados dos orçamentos...</p>
+                    </div>
+                </section>
+            </div>
+
+            <footer class="page-footer">
+                <span>Personal Assistant</span>
+                <span>Controle financeiro pessoal</span>
+            </footer>
+        </main>
+    </div>
+</body>
+</html>
