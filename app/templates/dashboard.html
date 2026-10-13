@@ -9,6 +9,7 @@
         content="Painel financeiro mensal do Personal Assistant."
     >
     <title>Painel Financeiro | Personal Assistant</title>
+
     <link
         rel="stylesheet"
         href="{{ url_for('static', path='css/dashboard.css') }}"
@@ -31,18 +32,27 @@
 
             <nav class="navigation" aria-label="Navegação principal">
                 <span class="nav-label">MENU PRINCIPAL</span>
+
                 <a href="#overview" class="nav-item active">
                     <span aria-hidden="true">▦</span>
                     Visão geral
                 </a>
+
+                <a href="#new-transaction" class="nav-item">
+                    <span aria-hidden="true">＋</span>
+                    Nova movimentação
+                </a>
+
                 <a href="#categories" class="nav-item">
                     <span aria-hidden="true">◷</span>
                     Gastos por categoria
                 </a>
+
                 <a href="#budgets" class="nav-item">
                     <span aria-hidden="true">◎</span>
                     Orçamentos
                 </a>
+
                 <a href="/docs" class="nav-item">
                     <span aria-hidden="true">⌘</span>
                     API do projeto
@@ -68,6 +78,7 @@
 
                 <div class="period-control">
                     <label for="month">Período de análise</label>
+
                     <div class="period-fields">
                         <select id="month" name="month">
                             <option value="1">Janeiro</option>
@@ -83,6 +94,7 @@
                             <option value="11">Novembro</option>
                             <option value="12">Dezembro</option>
                         </select>
+
                         <input
                             id="year"
                             name="year"
@@ -91,43 +103,180 @@
                             max="2100"
                             aria-label="Ano"
                         >
-                        <button id="refresh-button" class="button-primary" type="button">
+
+                        <button
+                            id="refresh-button"
+                            class="button-primary"
+                            type="button"
+                        >
                             Atualizar
                         </button>
                     </div>
                 </div>
             </header>
 
-            <div id="dashboard-message" class="message" role="status" aria-live="polite">
+            <div
+                id="dashboard-message"
+                class="message"
+                role="status"
+                aria-live="polite"
+            >
                 Preparando seu painel financeiro...
             </div>
 
-            <section class="metrics-grid" aria-label="Resumo financeiro">
+            <section
+                class="panel transaction-form-panel"
+                id="new-transaction"
+            >
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">LANÇAMENTO FINANCEIRO</p>
+                        <h2>Nova movimentação</h2>
+                    </div>
+
+                    <span class="panel-symbol" aria-hidden="true">＋</span>
+                </div>
+
+                <form id="transaction-form">
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="transaction-type">
+                                Tipo de movimentação
+                            </label>
+
+                            <select
+                                id="transaction-type"
+                                name="type"
+                                required
+                            >
+                                <option value="despesa">Despesa</option>
+                                <option value="receita">Receita</option>
+                            </select>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="transaction-amount">Valor (R$)</label>
+
+                            <input
+                                id="transaction-amount"
+                                name="amount"
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                placeholder="0,00"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="transaction-description">
+                                Descrição
+                            </label>
+
+                            <input
+                                id="transaction-description"
+                                name="description"
+                                type="text"
+                                maxlength="200"
+                                placeholder="Ex.: Compras no mercado"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="transaction-category">Categoria</label>
+
+                            <input
+                                id="transaction-category"
+                                name="category"
+                                type="text"
+                                maxlength="50"
+                                placeholder="Ex.: Alimentação"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="transaction-date">Data</label>
+
+                            <input
+                                id="transaction-date"
+                                name="transaction_date"
+                                type="date"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button
+                            id="save-transaction-button"
+                            class="button-primary"
+                            type="submit"
+                        >
+                            Salvar movimentação
+                        </button>
+
+                        <p
+                            id="transaction-form-message"
+                            class="form-feedback"
+                            role="status"
+                            aria-live="polite"
+                        ></p>
+                    </div>
+                </form>
+            </section>
+
+            <section
+                class="metrics-grid"
+                aria-label="Resumo financeiro"
+            >
                 <article class="metric-card">
                     <div class="metric-heading">
                         <span>Receitas do mês</span>
-                        <span class="metric-icon income-icon" aria-hidden="true">↗</span>
+                        <span
+                            class="metric-icon income-icon"
+                            aria-hidden="true"
+                        >↗</span>
                     </div>
+
                     <p id="total-income" class="metric-value">R$ 0,00</p>
-                    <p class="metric-description">Total de entradas registradas</p>
+
+                    <p class="metric-description">
+                        Total de entradas registradas
+                    </p>
                 </article>
 
                 <article class="metric-card">
                     <div class="metric-heading">
                         <span>Despesas do mês</span>
-                        <span class="metric-icon expense-icon" aria-hidden="true">↘</span>
+                        <span
+                            class="metric-icon expense-icon"
+                            aria-hidden="true"
+                        >↘</span>
                     </div>
+
                     <p id="total-expenses" class="metric-value">R$ 0,00</p>
-                    <p class="metric-description">Total de saídas registradas</p>
+
+                    <p class="metric-description">
+                        Total de saídas registradas
+                    </p>
                 </article>
 
                 <article class="metric-card balance-card">
                     <div class="metric-heading">
                         <span>Saldo do mês</span>
-                        <span class="metric-icon balance-icon" aria-hidden="true">＝</span>
+                        <span
+                            class="metric-icon balance-icon"
+                            aria-hidden="true"
+                        >＝</span>
                     </div>
+
                     <p id="monthly-balance" class="metric-value">R$ 0,00</p>
-                    <p class="metric-description">Receitas menos despesas</p>
+
+                    <p class="metric-description">
+                        Receitas menos despesas
+                    </p>
                 </article>
             </section>
 
@@ -138,11 +287,14 @@
                             <p class="eyebrow">VISÃO DOS GASTOS</p>
                             <h2>Despesas por categoria</h2>
                         </div>
+
                         <span class="panel-symbol" aria-hidden="true">◷</span>
                     </div>
 
                     <div id="categories-list" class="categories-list">
-                        <p class="empty-state">Aguardando dados financeiros...</p>
+                        <p class="empty-state">
+                            Aguardando dados financeiros...
+                        </p>
                     </div>
                 </section>
 
@@ -152,11 +304,14 @@
                             <p class="eyebrow">ACOMPANHAMENTO</p>
                             <h2>Seus orçamentos</h2>
                         </div>
+
                         <span class="panel-symbol" aria-hidden="true">◎</span>
                     </div>
 
                     <div id="budgets-list" class="budgets-list">
-                        <p class="empty-state">Aguardando dados dos orçamentos...</p>
+                        <p class="empty-state">
+                            Aguardando dados dos orçamentos...
+                        </p>
                     </div>
                 </section>
             </div>

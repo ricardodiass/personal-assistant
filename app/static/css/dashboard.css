@@ -700,3 +700,102 @@ h2 {
         animation-iteration-count: 1 !important;
     }
 }
+
+/* Formulário de novas movimentações financeiras */
+.transaction-form-panel {
+    margin-bottom: 22px;
+    scroll-margin-top: 24px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.form-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.form-field label {
+    color: #545e72;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.form-field input,
+.form-field select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #dfe3ec;
+    border-radius: 9px;
+    outline: none;
+    background: #ffffff;
+    color: var(--text);
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.form-field input::placeholder {
+    color: #a0a7b5;
+}
+
+.form-field input:focus,
+.form-field select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(101 88 232 / 12%);
+}
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 22px;
+}
+
+.form-actions button:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+.form-feedback {
+    min-width: 0;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.form-feedback.success {
+    color: var(--green);
+}
+
+.form-feedback.error {
+    color: var(--red);
+}
+
+@media (max-width: 760px) {
+    .transaction-form-panel {
+        margin-bottom: 16px;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .form-actions {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .form-actions .button-primary {
+        width: 100%;
+    }
+}
