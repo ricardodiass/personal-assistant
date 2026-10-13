@@ -41,7 +41,13 @@ def test_health():
     assert response.json() == {"status": "healthy"}
 
 
-def test_webhook_verification_success():
+def test_webhook_verification_success(monkeypatch):
+    monkeypatch.setattr(
+        settings,
+        "whatsapp_verify_token",
+        "change_me",
+    )
+
     response = client.get(
         "/webhook",
         params={
@@ -53,6 +59,26 @@ def test_webhook_verification_success():
 
     assert response.status_code == 200
     assert response.text == "12345"
+
+
+def test_webhook_verification_invalid_token(monkeypatch):
+    monkeypatch.setattr(
+        settings,
+        "whatsapp_verify_token",
+        "change_me",
+    )
+
+    response = client.get(
+        "/webhook",
+        params={
+            "hub.mode": "subscribe",
+            "hub.verify_token": "token_errado",
+            "hub.challenge": "12345",
+        },
+    )
+
+    assert response.status_code == 403
+    assert response.text == "Verificação do webhook recusada"
 
 
 def test_webhook_verification_invalid_token():

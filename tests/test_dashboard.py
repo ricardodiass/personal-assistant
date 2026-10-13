@@ -1,0 +1,189 @@
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete
+
+from app.core.database import SessionLocal
+from app.main import app
+from app.models import BudgetModel, TransactionModel
+
+
+client = TestClient(app)
+
+
+@pytest.fixture
+def created_records():
+    budget_ids = []
+    transaction_ids = []
+
+    yield budget_ids, transaction_ids
+
+    with SessionLocal() as db:
+        if transaction_ids:
+            db.execute(
+                delete(TransactionModel).where(
+                    TransactionModel.id.in_(transaction_ids)
+                )
+            )
+
+        if budget_ids:
+            db.execute(
+                delete(BudgetModel).where(
+                    BudgetModel.id.in_(budget_ids)
+                )
+            )
+
+        db.commit()
+
+
+def create_transaction(data, created_records):
+    response = client.post("/transactions/", json=data)
+
+    if response.status_code == 201:
+        created_records[1].append(response.json()["id"])
+
+    return response
+
+
+def create_budget(data, created_records):
+    response = client.post("/budgets/", json=data)
+
+    if response.status_code == 201:
+        created_records[0].append(response.json()["id"])
+
+    return response
+
+
+def test_monthly_dashboard(created_records):
+    year = 2097
+    month = 6
+
+    # Registra uma receita e duas despesas.
+    income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Salário teste painel",
+            "amount": "3000.00",
+            "category": "SalarioPainelTeste",
+            "transaction_date": "2097-06-05",
+        },
+        created_records,
+    )
+
+    food = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Compras de mercado",
+            "amount": "250.00",
+            "category": "AlimentacaoPainelTeste",
+            "transaction_date": "2097-06-10",
+        },
+        created_records,
+    )
+
+    transport = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Transporte",
+            "amount": "100.00",
+            "category": "TransportePainelTeste",
+            "transaction_date": "2097-06-12",
+        },
+        created_records,
+    )
+
+    assert income.status_code == 201
+    assert food.status_code == 201
+    assert transport.status_code == 201
+
+    # Define os limites das duas categorias.
+    food_budget = create_budget(
+        {
+            "category": "AlimentacaoPainelTeste",
+            "year": year,
+            "month": month,
+            "monthly_limit": "300.00",
+        },
+        created_records,
+    )
+
+    transport_budget = create_budget(
+        {
+            "category": "TransportePainelTeste",
+            "year": year,
+            "month": month,
+            "monthly_limit": "100.00",
+        },
+        created_records,
+    )
+
+    assert food_budget.status_code == 201
+    assert transport_budget.status_code == 201
+
+    response = client.get(
+        "/dashboard/monthly",
+        params={"year": year, "month": month},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    # Resumo financeiro.
+    assert data["year"] == year
+    assert data["month"] == month
+    assert Decimal(data["total_receitas"]) == Decimal("3000.00")
+    assert Decimal(data["total_despesas"]) == Decimal("350.00")
+    assert Decimal(data["saldo"]) == Decimal("2650.00")
+
+    # Gastos por categoria, do maior para o menor.
+    categories = data["gastos_por_categoria"]
+
+    assert len(categories) == 2
+    assert categories[0]["category"] == "AlimentacaoPainelTeste"
+    assert Decimal(categories[0]["total_despesas"]) == Decimal("250.00")
+    assert categories[0]["quantidade"] == 1
+
+    assert categories[1]["category"] == "TransportePainelTeste"
+    assert Decimal(categories[1]["total_despesas"]) == Decimal("100.00")
+
+    # Status de cada orçamento.
+    budgets = {
+        item["category"]: item for item in data["orcamentos"]
+    }
+
+    food_status = budgets["AlimentacaoPainelTeste"]
+    assert Decimal(food_status["percentual_utilizado"]) == Decimal("83.33")
+    assert food_status["status"] == "alerta"
+    assert Decimal(food_status["valor_restante"]) == Decimal("50.00")
+
+    transport_status = budgets["TransportePainelTeste"]
+    assert transport_status["status"] == "limite_atingido"
+    assert Decimal(transport_status["valor_restante"]) == Decimal("0.00")
+
+
+def test_monthly_dashboard_without_transactions():
+    response = client.get(
+        "/dashboard/monthly",
+        params={"year": 2098, "month": 3},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert Decimal(data["total_receitas"]) == Decimal("0.00")
+    assert Decimal(data["total_despesas"]) == Decimal("0.00")
+    assert Decimal(data["saldo"]) == Decimal("0.00")
+    assert data["gastos_por_categoria"] == []
+    assert data["orcamentos"] == []
+
+
+@pytest.mark.parametrize("month", [0, 13])
+def test_monthly_dashboard_rejects_invalid_month(month):
+    response = client.get(
+        "/dashboard/monthly",
+        params={"year": 2098, "month": month},
+    )
+
+    assert response.status_code == 422

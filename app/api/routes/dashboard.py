@@ -1,0 +1,168 @@
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.api.routes.budgets import calculate_budget_status
+from app.core.database import get_db
+from app.models import BudgetModel, TransactionModel
+
+
+router = APIRouter(
+    prefix="/dashboard",
+    tags=["Painel financeiro"],
+)
+
+
+class CategorySummary(BaseModel):
+    category: str
+    total_despesas: Decimal
+    quantidade: int
+
+
+class DashboardBudget(BaseModel):
+    id: str
+    category: str
+    year: int
+    month: int
+    monthly_limit: Decimal
+    total_despesas: Decimal
+    valor_restante: Decimal
+    percentual_utilizado: Decimal
+    status: Literal[
+        "normal",
+        "alerta",
+        "limite_atingido",
+        "limite_ultrapassado",
+    ]
+
+
+class MonthlyDashboardResponse(BaseModel):
+    year: int
+    month: int
+    total_receitas: Decimal
+    total_despesas: Decimal
+    saldo: Decimal
+    gastos_por_categoria: list[CategorySummary]
+    orcamentos: list[DashboardBudget]
+
+
+@router.get("/monthly", response_model=MonthlyDashboardResponse)
+def monthly_dashboard(
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    start_date = date(year, month, 1)
+
+    if month == 12:
+        end_date = date(year + 1, 1, 1)
+    else:
+        end_date = date(year, month + 1, 1)
+
+    # Resumo das receitas e despesas do mês.
+    totals = (
+        db.query(
+            TransactionModel.type,
+            func.sum(TransactionModel.amount),
+        )
+        .filter(
+            TransactionModel.transaction_date >= start_date,
+            TransactionModel.transaction_date < end_date,
+        )
+        .group_by(TransactionModel.type)
+        .all()
+    )
+
+    total_receitas = Decimal("0.00")
+    total_despesas = Decimal("0.00")
+
+    for transaction_type, total in totals:
+        if transaction_type == "receita":
+            total_receitas = total or Decimal("0.00")
+        elif transaction_type == "despesa":
+            total_despesas = total or Decimal("0.00")
+
+    # Gastos agrupados por categoria.
+    category_rows = (
+        db.query(
+            TransactionModel.category,
+            func.sum(TransactionModel.amount).label("total_despesas"),
+            func.count(TransactionModel.id).label("quantidade"),
+        )
+        .filter(
+            TransactionModel.type == "despesa",
+            TransactionModel.transaction_date >= start_date,
+            TransactionModel.transaction_date < end_date,
+        )
+        .group_by(TransactionModel.category)
+        .order_by(
+            func.sum(TransactionModel.amount).desc(),
+            TransactionModel.category.asc(),
+        )
+        .all()
+    )
+
+    gastos_por_categoria = [
+        {
+            "category": row.category,
+            "total_despesas": row.total_despesas,
+            "quantidade": row.quantidade,
+        }
+        for row in category_rows
+    ]
+
+    # Mapa dos gastos para calcular os orçamentos sem novas consultas
+    # individuais para cada categoria.
+    spending_by_category = {
+        row.category: row.total_despesas or Decimal("0.00")
+        for row in category_rows
+    }
+
+    budgets = (
+        db.query(BudgetModel)
+        .filter(
+            BudgetModel.year == year,
+            BudgetModel.month == month,
+        )
+        .order_by(BudgetModel.category.asc())
+        .all()
+    )
+
+    orcamentos = []
+
+    for budget in budgets:
+        category_spending = spending_by_category.get(
+            budget.category,
+            Decimal("0.00"),
+        )
+
+        status_data = calculate_budget_status(
+            budget.monthly_limit,
+            category_spending,
+        )
+
+        orcamentos.append(
+            {
+                "id": budget.id,
+                "category": budget.category,
+                "year": budget.year,
+                "month": budget.month,
+                "monthly_limit": budget.monthly_limit,
+                **status_data,
+            }
+        )
+
+    return {
+        "year": year,
+        "month": month,
+        "total_receitas": total_receitas,
+        "total_despesas": total_despesas,
+        "saldo": total_receitas - total_despesas,
+        "gastos_por_categoria": gastos_por_categoria,
+        "orcamentos": orcamentos,
+    }
