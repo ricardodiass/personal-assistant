@@ -6,6 +6,7 @@ from app.core.settings import settings
 from app.api.routes.webhook import router as webhook_router
 from app.api.routes.tasks import router as tasks_router
 from app.api.routes.transactions import router as transactions_router
+from app.api.routes.budgets import router as budgets_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -28,3 +29,4 @@ app.include_router(health_router)
 app.include_router(webhook_router)
 app.include_router(tasks_router)
 app.include_router(transactions_router)
+app.include_router(budgets_router)

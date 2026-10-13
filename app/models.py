@@ -2,7 +2,15 @@ from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import Boolean, Date, Numeric, String, Text
+from sqlalchemy import (
+    Boolean,
+    Date,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -59,4 +67,39 @@ class TransactionModel(Base):
         Date,
         nullable=False,
         default=date.today,
+    )
+
+
+class BudgetModel(Base):
+    __tablename__ = "budgets"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "category",
+            "year",
+            "month",
+            name="uq_budget_category_year_month",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid4()),
+    )
+    category: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+    )
+    year: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+    month: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+    monthly_limit: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
     )
