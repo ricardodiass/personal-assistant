@@ -39,6 +39,12 @@ const transactionsPageInfo = document.getElementById("transactions-page-info");
 const exportTransactionsButton = document.getElementById(
     "export-transactions-button",
 );
+const importTransactionsButton = document.getElementById(
+    "import-transactions-button",
+);
+const importTransactionsFile = document.getElementById(
+    "import-transactions-file",
+);
 
 let currentTransactions = [];
 let currentPage = 1;
@@ -999,6 +1005,82 @@ async function exportTransactionsCsv() {
     }
 }
 
+
+async function importTransactionsCsv(file) {
+    if (!file) {
+        return;
+    }
+
+    importTransactionsButton.disabled = true;
+    importTransactionsButton.textContent = "Importando...";
+    transactionsMessage.textContent = "Importando movimentações do CSV...";
+
+    try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const response = await fetch("/transactions/import.csv", {
+            method: "POST",
+            body: formData,
+            headers: {
+                Accept: "application/json",
+            },
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível importar o arquivo CSV.",
+                ),
+            );
+        }
+
+        const result = await response.json();
+        const imported = Number(result.importadas || 0);
+        const duplicates = Number(result.duplicadas || 0);
+        const invalid = Number(result.invalidas || 0);
+
+        let message =
+            `Importação concluída: ${imported} importada(s), ` +
+            `${duplicates} duplicada(s) e ${invalid} inválida(s).`;
+
+        if (Array.isArray(result.detalhes_invalidos)
+            && result.detalhes_invalidos.length > 0) {
+            const details = result.detalhes_invalidos
+                .slice(0, 5)
+                .map((item) => {
+                    if (typeof item === "string") {
+                        return item;
+                    }
+
+                    return item.mensagem
+                        || item.erro
+                        || JSON.stringify(item);
+                });
+
+            message += " Detalhes: " + details.join(" | ");
+
+            if (result.detalhes_invalidos.length > 5) {
+                message += " | Há mais erros no resultado da importação.";
+            }
+        }
+
+        transactionsMessage.textContent = message;
+        currentPage = 1;
+
+        await loadDashboard();
+    } catch (error) {
+        console.error("Erro ao importar CSV:", error);
+        transactionsMessage.textContent =
+            error.message || "Não foi possível importar o CSV.";
+    } finally {
+        importTransactionsButton.disabled = false;
+        importTransactionsButton.textContent = "Importar CSV";
+        importTransactionsFile.value = "";
+    }
+}
+
 function handleDashboardPeriodChange() {
     const year = Number(yearInput.value);
     const month = Number(monthInput.value);
@@ -1548,6 +1630,25 @@ function initializeDashboard() {
         "click",
         exportTransactionsCsv,
     );
+
+    importTransactionsButton.addEventListener("click", () => {
+        importTransactionsFile.click();
+    });
+
+    importTransactionsFile.addEventListener("change", () => {
+        const file = importTransactionsFile.files[0];
+
+        if (file) {
+            if (!file.name.toLowerCase().endsWith(".csv")) {
+                transactionsMessage.textContent =
+                    "Selecione um arquivo com extensão .csv.";
+                importTransactionsFile.value = "";
+                return;
+            }
+
+            importTransactionsCsv(file);
+        }
+    });
 
     loadDashboard();
 }

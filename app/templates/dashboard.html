@@ -280,7 +280,6 @@
                 </article>
             </section>
 
-
             <section class="charts-grid" aria-label="Gráficos financeiros">
                 <article class="panel chart-panel" id="category-chart-panel">
                     <div class="panel-header">
@@ -306,7 +305,7 @@
                     </div>
 
                     <div class="chart-legend" aria-label="Legenda do gráfico">
-                        <span><i class="legend-dot income"></i> Receitas</span>
+                        <span><i class="legend-dot income"></i>Receitas</span>
                         <span><i class="legend-dot expense"></i> Despesas</span>
                         <span><i class="legend-dot balance"></i> Saldo</span>
                     </div>
@@ -364,10 +363,22 @@
                     </div>
                 </div>
 
-                <p id="transactions-message" class="form-feedback"
-                   role="status" aria-live="polite"></p>
+                <p
+                    id="transactions-message"
+                    class="form-feedback"
+                    role="status"
+                    aria-live="polite"
+                ></p>
 
                 <div class="transaction-export-actions">
+                    <button
+                        id="import-transactions-button"
+                        class="button-primary"
+                        type="button"
+                    >
+                        Importar CSV
+                    </button>
+
                     <button
                         id="export-transactions-button"
                         class="button-primary"
@@ -375,8 +386,17 @@
                     >
                         Exportar CSV
                     </button>
+
+                    <input
+                        id="import-transactions-file"
+                        type="file"
+                        accept=".csv,text/csv"
+                        hidden
+                    >
+
                     <span class="export-description">
-                        Exporta todas as movimentações que correspondem aos filtros.
+                        Importe um arquivo CSV ou exporte todas as movimentações
+                        que correspondem aos filtros.
                     </span>
                 </div>
 
