@@ -120,7 +120,7 @@ def test_dashboard_includes_financial_insights():
     assert ".financial-insights-grid" in css_response.text
 
 
-def test_dashboard_includes_investment_recommendation_and_profile_form():
+def test_dashboard_includes_investment_recommendation_and_goals():
     response = client.get("/dashboard")
 
     assert response.status_code == 200
@@ -131,16 +131,22 @@ def test_dashboard_includes_investment_recommendation_and_profile_form():
         "investment-recommendation-amount",
         "investment-recommendation-status",
         "investment-recommendation-text",
-        "reserve-contribution-amount",
-        "emergency-reserve-target",
-        "financial-profile-form",
-        "emergency-reserve-balance",
-        "high-interest-debt-balance",
-        "upcoming-commitments",
-        "reserve-months",
-        "investment-rate-percent",
-        "save-financial-profile-button",
-        "financial-profile-form-message",
+        "financial-goals-panel",
+        "goals-count",
+        "goals-total-saved",
+        "goals-total-target",
+        "financial-goal-form",
+        "goal-name",
+        "goal-type",
+        "goal-target-amount",
+        "goal-target-date",
+        "financial-contribution-form",
+        "contribution-goal-select",
+        "contribution-amount",
+        "contribution-date",
+        "contribution-notes",
+        "financial-goals-list",
+        "financial-contributions-list",
     ]:
         assert f'id="{element_id}"' in response.text
 
@@ -148,12 +154,14 @@ def test_dashboard_includes_investment_recommendation_and_profile_form():
     assert javascript_response.status_code == 200
 
     javascript = javascript_response.text
-    assert 'fetch("/financial-profile"' in javascript
-    assert "/financial-profile/recommendation?" in javascript
-    assert "submitFinancialProfile" in javascript
-    assert "loadInvestmentRecommendation" in javascript
+    assert 'fetch("/financial-goals"' in javascript
+    assert "submitFinancialGoal" in javascript
+    assert "submitFinancialContribution" in javascript
+    assert "loadFinancialGoals" in javascript
+    assert "loadGoalContributions" in javascript
 
     css_response = client.get("/static/css/dashboard.css")
     assert css_response.status_code == 200
-    assert ".recommendation-result" in css_response.text
-    assert ".financial-profile-editor" in css_response.text
+    assert ".financial-goals-panel" in css_response.text
+    assert ".financial-goal-card" in css_response.text
+    assert ".goal-progress-track" in css_response.text

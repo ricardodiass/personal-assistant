@@ -392,119 +392,240 @@
                 </section>
 
                 <section
-                    class="financial-profile-editor"
-                    aria-labelledby="financial-profile-title"
+                    class="financial-goals-panel"
+                    id="financial-goals-panel"
+                    aria-labelledby="financial-goals-title"
                 >
                     <div class="panel-header">
                         <div>
-                            <p class="eyebrow">PERSONALIZAÇÃO</p>
-                            <h3 id="financial-profile-title">
-                                Seu perfil financeiro
+                            <p class="eyebrow">PLANEJAMENTO FINANCEIRO</p>
+                            <h3 id="financial-goals-title">
+                                Metas Financeiras e Acompanhamento de Aportes
                             </h3>
                             <p class="insights-subtitle">
-                                Informe valores que não podem ser deduzidos
-                                automaticamente das movimentações registradas.
+                                Transforme seus objetivos em metas e acompanhe
+                                o dinheiro que você realmente conseguiu guardar.
                             </p>
                         </div>
+                        <span class="panel-symbol" aria-hidden="true">◎</span>
                     </div>
 
-                    <form id="financial-profile-form">
-                        <div class="financial-profile-grid">
-                            <div class="form-field">
-                                <label for="emergency-reserve-balance">
-                                    Reserva de emergência atual (R$)
-                                </label>
-                                <input
-                                    id="emergency-reserve-balance"
-                                    name="emergency_reserve_balance"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value="0"
-                                    required
-                                >
+                    <div class="goals-summary-grid">
+                        <article class="goal-summary-card">
+                            <span>Metas cadastradas</span>
+                            <strong id="goals-count">0</strong>
+                        </article>
+                        <article class="goal-summary-card">
+                            <span>Total acumulado</span>
+                            <strong id="goals-total-saved">R$ 0,00</strong>
+                        </article>
+                        <article class="goal-summary-card">
+                            <span>Valor total das metas</span>
+                            <strong id="goals-total-target">R$ 0,00</strong>
+                        </article>
+                    </div>
+
+                    <section
+                        class="goal-editor"
+                        aria-labelledby="create-goal-title"
+                    >
+                        <h4 id="create-goal-title">Criar nova meta</h4>
+
+                        <form id="financial-goal-form">
+                            <div class="financial-goal-form-grid">
+                                <div class="form-field">
+                                    <label for="goal-name">Nome da meta</label>
+                                    <input
+                                        id="goal-name"
+                                        name="name"
+                                        type="text"
+                                        maxlength="100"
+                                        placeholder="Ex.: Reserva de emergência"
+                                        required
+                                    >
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="goal-type">Tipo de meta</label>
+                                    <select id="goal-type" name="goal_type" required>
+                                        <option value="reserva_emergencia">
+                                            Reserva de emergência
+                                        </option>
+                                        <option value="investimento">
+                                            Investimento
+                                        </option>
+                                        <option value="compra">Compra</option>
+                                        <option value="viagem">Viagem</option>
+                                        <option value="outro">Outro</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="goal-target-amount">
+                                        Valor desejado (R$)
+                                    </label>
+                                    <input
+                                        id="goal-target-amount"
+                                        name="target_amount"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        placeholder="Ex.: 12000,00"
+                                        required
+                                    >
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="goal-target-date">
+                                        Data desejada (opcional)
+                                    </label>
+                                    <input
+                                        id="goal-target-date"
+                                        name="target_date"
+                                        type="date"
+                                    >
+                                </div>
                             </div>
 
-                            <div class="form-field">
-                                <label for="high-interest-debt-balance">
-                                    Dívidas com juros elevados (R$)
-                                </label>
-                                <input
-                                    id="high-interest-debt-balance"
-                                    name="high_interest_debt_balance"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value="0"
-                                    required
+                            <div class="form-actions">
+                                <button
+                                    id="save-financial-goal-button"
+                                    class="button-primary"
+                                    type="submit"
                                 >
+                                    Criar meta
+                                </button>
+                                <p
+                                    id="financial-goal-form-message"
+                                    class="form-feedback"
+                                    role="status"
+                                    aria-live="polite"
+                                ></p>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section
+                        class="goal-editor"
+                        aria-labelledby="register-contribution-title"
+                    >
+                        <h4 id="register-contribution-title">
+                            Registrar aporte realizado
+                        </h4>
+
+                        <form id="financial-contribution-form">
+                            <div class="financial-goal-form-grid">
+                                <div class="form-field">
+                                    <label for="contribution-goal-select">
+                                        Meta
+                                    </label>
+                                    <select
+                                        id="contribution-goal-select"
+                                        name="goal_id"
+                                        required
+                                        disabled
+                                    >
+                                        <option value="">
+                                            Cadastre uma meta primeiro
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="contribution-amount">
+                                        Valor do aporte (R$)
+                                    </label>
+                                    <input
+                                        id="contribution-amount"
+                                        name="amount"
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        placeholder="Ex.: 250,00"
+                                        required
+                                    >
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="contribution-date">
+                                        Data do aporte
+                                    </label>
+                                    <input
+                                        id="contribution-date"
+                                        name="contribution_date"
+                                        type="date"
+                                        required
+                                    >
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="contribution-notes">
+                                        Observação (opcional)
+                                    </label>
+                                    <input
+                                        id="contribution-notes"
+                                        name="notes"
+                                        type="text"
+                                        maxlength="200"
+                                        placeholder="Ex.: Aporte mensal"
+                                    >
+                                </div>
                             </div>
 
-                            <div class="form-field">
-                                <label for="upcoming-commitments">
-                                    Compromissos futuros não registrados (R$)
-                                </label>
-                                <input
-                                    id="upcoming-commitments"
-                                    name="upcoming_commitments"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value="0"
-                                    required
+                            <div class="form-actions">
+                                <button
+                                    id="save-contribution-button"
+                                    class="button-primary"
+                                    type="submit"
+                                    disabled
                                 >
+                                    Registrar aporte
+                                </button>
+                                <p
+                                    id="financial-contribution-form-message"
+                                    class="form-feedback"
+                                    role="status"
+                                    aria-live="polite"
+                                ></p>
                             </div>
+                        </form>
+                    </section>
 
-                            <div class="form-field">
-                                <label for="reserve-months">
-                                    Meses de despesas para a reserva
-                                </label>
-                                <select
-                                    id="reserve-months"
-                                    name="reserve_months"
-                                    required
-                                >
-                                    <option value="3">3 meses</option>
-                                    <option value="6" selected>6 meses</option>
-                                    <option value="9">9 meses</option>
-                                    <option value="12">12 meses</option>
-                                </select>
-                            </div>
-
-                            <div class="form-field">
-                                <label for="investment-rate-percent">
-                                    Percentual da margem sustentável (%)
-                                </label>
-                                <input
-                                    id="investment-rate-percent"
-                                    name="investment_rate_percent"
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.01"
-                                    value="20"
-                                    required
-                                >
-                            </div>
-                        </div>
-
-                        <div class="form-actions">
+                    <section
+                        class="goals-list-section"
+                        aria-labelledby="goals-list-title"
+                    >
+                        <div class="goals-list-header">
+                            <h4 id="goals-list-title">Suas metas</h4>
                             <button
-                                id="save-financial-profile-button"
-                                class="button-primary"
-                                type="submit"
+                                id="refresh-financial-goals-button"
+                                class="button-secondary"
+                                type="button"
                             >
-                                Salvar perfil e recalcular
+                                Atualizar
                             </button>
-
-                            <p
-                                id="financial-profile-form-message"
-                                class="form-feedback"
-                                role="status"
-                                aria-live="polite"
-                            ></p>
                         </div>
-                    </form>
+
+                        <div id="financial-goals-list" aria-live="polite">
+                            <p class="empty-state">
+                                Carregando suas metas financeiras...
+                            </p>
+                        </div>
+                    </section>
+
+                    <section
+                        class="contributions-history-section"
+                        aria-labelledby="contributions-history-title"
+                    >
+                        <h4 id="contributions-history-title">
+                            Histórico de aportes
+                        </h4>
+                        <div id="financial-contributions-list" aria-live="polite">
+                            <p class="empty-state">
+                                Selecione uma meta para consultar seus aportes.
+                            </p>
+                        </div>
+                    </section>
                 </section>
 
                 <p class="insights-disclaimer">

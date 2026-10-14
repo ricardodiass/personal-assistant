@@ -1,0 +1,207 @@
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.models import FinancialContributionModel, FinancialGoalModel
+
+
+router = APIRouter(
+    prefix="/financial-goals",
+    tags=["Metas financeiras"],
+)
+
+GoalType = Literal[
+    "reserva_emergencia",
+    "investimento",
+    "compra",
+    "viagem",
+    "outro",
+]
+
+
+class FinancialGoalCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    goal_type: GoalType = "outro"
+    target_amount: Decimal = Field(
+        gt=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+    target_date: date | None = None
+
+
+class FinancialContributionCreate(BaseModel):
+    amount: Decimal = Field(
+        gt=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+    contribution_date: date = Field(default_factory=date.today)
+    notes: str | None = Field(default=None, max_length=200)
+
+
+class FinancialContributionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    goal_id: str
+    amount: Decimal
+    contribution_date: date
+    notes: str | None
+    created_at: object
+
+
+class FinancialGoalResponse(BaseModel):
+    id: str
+    name: str
+    goal_type: GoalType
+    target_amount: Decimal
+    target_date: date | None
+    total_contributed: Decimal
+    amount_remaining: Decimal
+    progress_percent: Decimal
+    created_at: object
+
+
+def get_total_contributed(db: Session, goal_id: str) -> Decimal:
+    total = (
+        db.query(func.sum(FinancialContributionModel.amount))
+        .filter(FinancialContributionModel.goal_id == goal_id)
+        .scalar()
+    )
+    return total or Decimal("0.00")
+
+
+def serialize_goal(
+    db: Session,
+    goal: FinancialGoalModel,
+) -> dict:
+    total = get_total_contributed(db, goal.id)
+    remaining = max(goal.target_amount - total, Decimal("0.00"))
+    progress = min(
+        (total / goal.target_amount * Decimal("100")).quantize(
+            Decimal("0.01")
+        ),
+        Decimal("100.00"),
+    )
+
+    return {
+        "id": goal.id,
+        "name": goal.name,
+        "goal_type": goal.goal_type,
+        "target_amount": goal.target_amount,
+        "target_date": goal.target_date,
+        "total_contributed": total,
+        "amount_remaining": remaining,
+        "progress_percent": progress,
+        "created_at": goal.created_at,
+    }
+
+
+@router.post("", response_model=FinancialGoalResponse, status_code=201)
+def create_financial_goal(
+    data: FinancialGoalCreate,
+    db: Session = Depends(get_db),
+):
+    goal = FinancialGoalModel(**data.model_dump())
+    db.add(goal)
+    db.commit()
+    db.refresh(goal)
+
+    return serialize_goal(db, goal)
+
+
+@router.get("", response_model=list[FinancialGoalResponse])
+def list_financial_goals(
+    db: Session = Depends(get_db),
+):
+    goals = (
+        db.query(FinancialGoalModel)
+        .order_by(FinancialGoalModel.created_at.desc())
+        .all()
+    )
+    return [serialize_goal(db, goal) for goal in goals]
+
+
+@router.get("/{goal_id}", response_model=FinancialGoalResponse)
+def get_financial_goal(
+    goal_id: str,
+    db: Session = Depends(get_db),
+):
+    goal = db.get(FinancialGoalModel, goal_id)
+
+    if goal is None:
+        raise HTTPException(status_code=404, detail="Meta não encontrada.")
+
+    return serialize_goal(db, goal)
+
+
+@router.delete("/{goal_id}", status_code=204)
+def delete_financial_goal(
+    goal_id: str,
+    db: Session = Depends(get_db),
+):
+    goal = db.get(FinancialGoalModel, goal_id)
+
+    if goal is None:
+        raise HTTPException(status_code=404, detail="Meta não encontrada.")
+
+    db.delete(goal)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post(
+    "/{goal_id}/contributions",
+    response_model=FinancialContributionResponse,
+    status_code=201,
+)
+def create_financial_contribution(
+    goal_id: str,
+    data: FinancialContributionCreate,
+    db: Session = Depends(get_db),
+):
+    goal = db.get(FinancialGoalModel, goal_id)
+
+    if goal is None:
+        raise HTTPException(status_code=404, detail="Meta não encontrada.")
+
+    contribution = FinancialContributionModel(
+        goal_id=goal_id,
+        **data.model_dump(),
+    )
+    db.add(contribution)
+    db.commit()
+    db.refresh(contribution)
+
+    return contribution
+
+
+@router.get(
+    "/{goal_id}/contributions",
+    response_model=list[FinancialContributionResponse],
+)
+def list_financial_contributions(
+    goal_id: str,
+    db: Session = Depends(get_db),
+):
+    goal = db.get(FinancialGoalModel, goal_id)
+
+    if goal is None:
+        raise HTTPException(status_code=404, detail="Meta não encontrada.")
+
+    return (
+        db.query(FinancialContributionModel)
+        .filter(FinancialContributionModel.goal_id == goal_id)
+        .order_by(
+            FinancialContributionModel.contribution_date.desc(),
+            FinancialContributionModel.created_at.desc(),
+        )
+        .all()
+    )

@@ -47,28 +47,45 @@ const emergencyReserveTarget = document.getElementById(
     "emergency-reserve-target",
 );
 
-const financialProfileForm = document.getElementById(
-    "financial-profile-form",
+const financialGoalsList = document.getElementById("financial-goals-list");
+const financialGoalForm = document.getElementById("financial-goal-form");
+const goalNameInput = document.getElementById("goal-name");
+const goalTypeInput = document.getElementById("goal-type");
+const goalTargetAmountInput = document.getElementById("goal-target-amount");
+const goalTargetDateInput = document.getElementById("goal-target-date");
+const saveFinancialGoalButton = document.getElementById(
+    "save-financial-goal-button",
 );
-const emergencyReserveInput = document.getElementById(
-    "emergency-reserve-balance",
+const financialGoalFormMessage = document.getElementById(
+    "financial-goal-form-message",
 );
-const highInterestDebtInput = document.getElementById(
-    "high-interest-debt-balance",
+const contributionForm = document.getElementById(
+    "financial-contribution-form",
 );
-const upcomingCommitmentsInput = document.getElementById(
-    "upcoming-commitments",
+const contributionGoalSelect = document.getElementById(
+    "contribution-goal-select",
 );
-const reserveMonthsInput = document.getElementById("reserve-months");
-const investmentRateInput = document.getElementById(
-    "investment-rate-percent",
+const contributionAmountInput = document.getElementById(
+    "contribution-amount",
 );
-const saveFinancialProfileButton = document.getElementById(
-    "save-financial-profile-button",
+const contributionDateInput = document.getElementById("contribution-date");
+const contributionNotesInput = document.getElementById("contribution-notes");
+const saveContributionButton = document.getElementById(
+    "save-contribution-button",
 );
-const financialProfileFormMessage = document.getElementById(
-    "financial-profile-form-message",
+const contributionFormMessage = document.getElementById(
+    "financial-contribution-form-message",
 );
+const financialContributionsList = document.getElementById(
+    "financial-contributions-list",
+);
+const refreshFinancialGoalsButton = document.getElementById(
+    "refresh-financial-goals-button",
+);
+const goalsCountElement = document.getElementById("goals-count");
+const goalsTotalSavedElement = document.getElementById("goals-total-saved");
+const goalsTotalTargetElement = document.getElementById("goals-total-target");
+
 const categoriesElement = document.getElementById("categories-list");
 const budgetsElement = document.getElementById("budgets-list");
 const categoryChartElement = document.getElementById("category-chart");
@@ -1231,18 +1248,251 @@ function handleDashboardPeriodChange() {
     loadDashboard();
 }
 
-function showFinancialProfileMessage(text, type = "") {
-    financialProfileFormMessage.textContent = text;
-    financialProfileFormMessage.className = "form-feedback";
+
+const GOAL_TYPE_LABELS = {
+    reserva_emergencia: "Reserva de emergência",
+    investimento: "Investimento",
+    compra: "Compra",
+    viagem: "Viagem",
+    outro: "Outro",
+};
+
+function showFinancialGoalMessage(text, type = "") {
+    financialGoalFormMessage.textContent = text;
+    financialGoalFormMessage.className = "form-feedback";
 
     if (type) {
-        financialProfileFormMessage.classList.add(type);
+        financialGoalFormMessage.classList.add(type);
     }
 }
 
-async function loadFinancialProfile() {
+function showContributionMessage(text, type = "") {
+    contributionFormMessage.textContent = text;
+    contributionFormMessage.className = "form-feedback";
+
+    if (type) {
+        contributionFormMessage.classList.add(type);
+    }
+}
+
+function formatGoalDate(value) {
+    if (!value) {
+        return "Sem data-alvo definida";
+    }
+
+    return dateFormatter.format(new Date(`${value}T00:00:00Z`));
+}
+
+function renderFinancialGoals(goals) {
+    financialGoalsList.replaceChildren();
+
+    const totalSaved = goals.reduce(
+        (sum, goal) => sum + Number(goal.total_contributed || 0),
+        0,
+    );
+    const totalTarget = goals.reduce(
+        (sum, goal) => sum + Number(goal.target_amount || 0),
+        0,
+    );
+
+    goalsCountElement.textContent = String(goals.length);
+    goalsTotalSavedElement.textContent = formatCurrency(totalSaved);
+    goalsTotalTargetElement.textContent = formatCurrency(totalTarget);
+
+    if (goals.length === 0) {
+        financialGoalsList.append(
+            createElement(
+                "p",
+                "empty-state",
+                "Você ainda não cadastrou metas. Crie sua primeira meta acima.",
+            ),
+        );
+        return;
+    }
+
+    for (const goal of goals) {
+        const card = createElement("article", "financial-goal-card");
+        const header = createElement("div", "financial-goal-card-header");
+        const titleGroup = createElement("div", "financial-goal-title-group");
+        const title = createElement("h4", "financial-goal-name", goal.name);
+        const type = createElement(
+            "span",
+            "financial-goal-type",
+            GOAL_TYPE_LABELS[goal.goal_type] || goal.goal_type,
+        );
+
+        titleGroup.append(title, type);
+        header.append(titleGroup);
+
+        const target = createElement(
+            "p",
+            "financial-goal-target",
+            `Meta: ${formatCurrency(goal.target_amount)}`,
+        );
+
+        const progressRow = createElement("div", "financial-goal-progress-row");
+        const progressLabel = createElement("span", "", "Progresso");
+        const progressPercent = Number(goal.progress_percent || 0);
+        const progressValue = createElement(
+            "strong",
+            "",
+            formatPercentage(progressPercent),
+        );
+        progressRow.append(progressLabel, progressValue);
+
+        const progressTrack = createElement("div", "goal-progress-track");
+        progressTrack.setAttribute("role", "progressbar");
+        progressTrack.setAttribute("aria-label", `Progresso da meta ${goal.name}`);
+        progressTrack.setAttribute("aria-valuemin", "0");
+        progressTrack.setAttribute("aria-valuemax", "100");
+        progressTrack.setAttribute(
+            "aria-valuenow",
+            String(Math.min(100, Math.max(0, progressPercent))),
+        );
+
+        const progressFill = createElement("div", "goal-progress-fill");
+        progressFill.style.width =
+            `${Math.min(100, Math.max(0, progressPercent))}%`;
+        progressTrack.append(progressFill);
+
+        const values = createElement("div", "financial-goal-values");
+        const saved = createElement("div", "financial-goal-value-item");
+        saved.append(
+            createElement("span", "", "Acumulado"),
+            createElement("strong", "", formatCurrency(goal.total_contributed)),
+        );
+
+        const remaining = createElement("div", "financial-goal-value-item");
+        remaining.append(
+            createElement("span", "", "Falta"),
+            createElement("strong", "", formatCurrency(goal.amount_remaining)),
+        );
+        values.append(saved, remaining);
+
+        const date = createElement(
+            "p",
+            "financial-goal-date",
+            formatGoalDate(goal.target_date),
+        );
+
+        const actions = createElement("div", "financial-goal-actions");
+        const historyButton = createElement(
+            "button",
+            "button-secondary",
+            "Ver aportes",
+        );
+        historyButton.type = "button";
+        historyButton.addEventListener("click", () => {
+            contributionGoalSelect.value = goal.id;
+            loadGoalContributions(goal.id);
+            contributionGoalSelect.focus();
+        });
+
+        const deleteButton = createElement(
+            "button",
+            "goal-delete-button",
+            "Excluir meta",
+        );
+        deleteButton.type = "button";
+        deleteButton.addEventListener("click", () => {
+            deleteFinancialGoal(goal.id, goal.name);
+        });
+
+        actions.append(historyButton, deleteButton);
+        card.append(header, target, progressRow, progressTrack, values, date, actions);
+        financialGoalsList.append(card);
+    }
+}
+
+async function loadGoalContributions(goalId) {
+    financialContributionsList.replaceChildren();
+
+    if (!goalId) {
+        financialContributionsList.append(
+            createElement(
+                "p",
+                "empty-state",
+                "Cadastre uma meta para registrar e consultar aportes.",
+            ),
+        );
+        return;
+    }
+
     try {
-        const response = await fetch("/financial-profile", {
+        const response = await fetch(
+            `/financial-goals/${encodeURIComponent(goalId)}/contributions`,
+            { headers: { Accept: "application/json" } },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível carregar o histórico de aportes.",
+                ),
+            );
+        }
+
+        const contributions = await response.json();
+
+        if (contributions.length === 0) {
+            financialContributionsList.append(
+                createElement(
+                    "p",
+                    "empty-state",
+                    "Nenhum aporte registrado para esta meta.",
+                ),
+            );
+            return;
+        }
+
+        for (const contribution of contributions) {
+            const item = createElement("article", "financial-contribution-item");
+            const details = createElement(
+                "div",
+                "financial-contribution-details",
+            );
+            details.append(
+                createElement(
+                    "strong",
+                    "",
+                    formatCurrency(contribution.amount),
+                ),
+                createElement(
+                    "span",
+                    "",
+                    formatGoalDate(contribution.contribution_date),
+                ),
+            );
+
+            const notes = createElement(
+                "p",
+                "financial-contribution-notes",
+                contribution.notes || "Sem observação",
+            );
+
+            item.append(details, notes);
+            financialContributionsList.append(item);
+        }
+    } catch (error) {
+        console.error("Erro ao carregar aportes:", error);
+        financialContributionsList.append(
+            createElement(
+                "p",
+                "empty-state",
+                "Não foi possível carregar os aportes desta meta.",
+            ),
+        );
+    }
+}
+
+async function loadFinancialGoals() {
+    financialGoalsList.replaceChildren(
+        createElement("p", "empty-state", "Carregando metas financeiras..."),
+    );
+
+    try {
+        const response = await fetch("/financial-goals", {
             headers: { Accept: "application/json" },
         });
 
@@ -1250,45 +1500,80 @@ async function loadFinancialProfile() {
             throw new Error(
                 await readErrorMessage(
                     response,
-                    "Não foi possível carregar o perfil financeiro.",
+                    "Não foi possível carregar as metas financeiras.",
                 ),
             );
         }
 
-        const profile = await response.json();
+        const goals = await response.json();
+        renderFinancialGoals(goals);
 
-        emergencyReserveInput.value = profile.emergency_reserve_balance;
-        highInterestDebtInput.value = profile.high_interest_debt_balance;
-        upcomingCommitmentsInput.value = profile.upcoming_commitments;
-        reserveMonthsInput.value = String(profile.reserve_months);
-        investmentRateInput.value = profile.investment_rate_percent;
+        const previousSelection = contributionGoalSelect.value;
+        contributionGoalSelect.replaceChildren();
+
+        if (goals.length === 0) {
+            const option = createElement(
+                "option",
+                "",
+                "Cadastre uma meta primeiro",
+            );
+            option.value = "";
+            contributionGoalSelect.append(option);
+            contributionGoalSelect.disabled = true;
+            saveContributionButton.disabled = true;
+            await loadGoalContributions("");
+            return;
+        }
+
+        for (const goal of goals) {
+            const option = createElement("option", "", goal.name);
+            option.value = goal.id;
+            contributionGoalSelect.append(option);
+        }
+
+        const selectionExists = goals.some(
+            (goal) => goal.id === previousSelection,
+        );
+        contributionGoalSelect.value = selectionExists
+            ? previousSelection
+            : goals[0].id;
+
+        contributionGoalSelect.disabled = false;
+        saveContributionButton.disabled = false;
+
+        await loadGoalContributions(contributionGoalSelect.value);
     } catch (error) {
-        console.error("Erro ao carregar o perfil financeiro:", error);
-
-        showFinancialProfileMessage(
-            "Não foi possível carregar o perfil. Confira a conexão com a API.",
+        console.error("Erro ao carregar metas financeiras:", error);
+        financialGoalsList.replaceChildren(
+            createElement(
+                "p",
+                "empty-state",
+                "Não foi possível carregar as metas. Confira a conexão com a API.",
+            ),
+        );
+        showFinancialGoalMessage(
+            error.message || "Erro ao carregar metas financeiras.",
             "error",
         );
     }
 }
 
-async function submitFinancialProfile(event) {
+async function submitFinancialGoal(event) {
     event.preventDefault();
 
     const payload = {
-        emergency_reserve_balance: emergencyReserveInput.value,
-        high_interest_debt_balance: highInterestDebtInput.value,
-        upcoming_commitments: upcomingCommitmentsInput.value,
-        reserve_months: Number(reserveMonthsInput.value),
-        investment_rate_percent: investmentRateInput.value,
+        name: goalNameInput.value.trim(),
+        goal_type: goalTypeInput.value,
+        target_amount: goalTargetAmountInput.value,
+        target_date: goalTargetDateInput.value || null,
     };
 
-    saveFinancialProfileButton.disabled = true;
-    showFinancialProfileMessage("Salvando perfil financeiro...");
+    saveFinancialGoalButton.disabled = true;
+    showFinancialGoalMessage("Criando meta...");
 
     try {
-        const response = await fetch("/financial-profile", {
-            method: "PUT",
+        const response = await fetch("/financial-goals", {
+            method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 Accept: "application/json",
@@ -1300,42 +1585,111 @@ async function submitFinancialProfile(event) {
             throw new Error(
                 await readErrorMessage(
                     response,
-                    "Não foi possível salvar o perfil financeiro.",
+                    "Não foi possível criar a meta.",
                 ),
             );
         }
 
-        const profile = await response.json();
-
-        emergencyReserveInput.value = profile.emergency_reserve_balance;
-        highInterestDebtInput.value = profile.high_interest_debt_balance;
-        upcomingCommitmentsInput.value = profile.upcoming_commitments;
-        reserveMonthsInput.value = String(profile.reserve_months);
-        investmentRateInput.value = profile.investment_rate_percent;
-
-        showFinancialProfileMessage(
-            "Perfil salvo. Recalculando a recomendação...",
-            "success",
-        );
-
-        await loadInvestmentRecommendation(
-            Number(yearInput.value),
-            Number(monthInput.value),
-        );
-
-        showFinancialProfileMessage(
-            "Perfil financeiro salvo e recomendação atualizada.",
-            "success",
-        );
+        financialGoalForm.reset();
+        await loadFinancialGoals();
+        showFinancialGoalMessage("Meta criada com sucesso.", "success");
     } catch (error) {
-        console.error("Erro ao salvar o perfil financeiro:", error);
-
-        showFinancialProfileMessage(
-            error.message || "Não foi possível salvar o perfil financeiro.",
+        console.error("Erro ao criar meta financeira:", error);
+        showFinancialGoalMessage(
+            error.message || "Não foi possível criar a meta.",
             "error",
         );
     } finally {
-        saveFinancialProfileButton.disabled = false;
+        saveFinancialGoalButton.disabled = false;
+    }
+}
+
+async function submitFinancialContribution(event) {
+    event.preventDefault();
+
+    const goalId = contributionGoalSelect.value;
+    if (!goalId) {
+        showContributionMessage("Selecione uma meta válida.", "error");
+        return;
+    }
+
+    const payload = {
+        amount: contributionAmountInput.value,
+        contribution_date: contributionDateInput.value,
+        notes: contributionNotesInput.value.trim() || null,
+    };
+
+    saveContributionButton.disabled = true;
+    showContributionMessage("Registrando aporte...");
+
+    try {
+        const response = await fetch(
+            `/financial-goals/${encodeURIComponent(goalId)}/contributions`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                },
+                body: JSON.stringify(payload),
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível registrar o aporte.",
+                ),
+            );
+        }
+
+        contributionAmountInput.value = "";
+        contributionNotesInput.value = "";
+
+        await loadFinancialGoals();
+        showContributionMessage("Aporte registrado com sucesso.", "success");
+    } catch (error) {
+        console.error("Erro ao registrar aporte:", error);
+        showContributionMessage(
+            error.message || "Não foi possível registrar o aporte.",
+            "error",
+        );
+    } finally {
+        saveContributionButton.disabled = contributionGoalSelect.disabled;
+    }
+}
+
+async function deleteFinancialGoal(goalId, goalName) {
+    if (!window.confirm(
+        `Excluir a meta "${goalName}" e seu histórico de aportes?`,
+    )) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/financial-goals/${encodeURIComponent(goalId)}`,
+            { method: "DELETE" },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível excluir a meta.",
+                ),
+            );
+        }
+
+        showFinancialGoalMessage("Meta excluída.", "success");
+        await loadFinancialGoals();
+    } catch (error) {
+        console.error("Erro ao excluir meta:", error);
+        showFinancialGoalMessage(
+            error.message || "Não foi possível excluir a meta.",
+            "error",
+        );
     }
 }
 
@@ -1943,12 +2297,21 @@ function initializeDashboard() {
 
     transactionForm.addEventListener("submit", submitTransaction);
     budgetForm.addEventListener("submit", submitBudget);
-    financialProfileForm.addEventListener(
+    financialGoalForm.addEventListener("submit", submitFinancialGoal);
+    contributionForm.addEventListener(
         "submit",
-        submitFinancialProfile,
+        submitFinancialContribution,
+    );
+    contributionGoalSelect.addEventListener("change", () => {
+        loadGoalContributions(contributionGoalSelect.value);
+    });
+    refreshFinancialGoalsButton.addEventListener(
+        "click",
+        loadFinancialGoals,
     );
 
-    loadFinancialProfile();
+    contributionDateInput.value = getLocalDateString();
+    loadFinancialGoals();
 
     transactionTypeFilter.addEventListener("change", applyTransactionFilters);
     transactionCategoryFilter.addEventListener("change", applyTransactionFilters);

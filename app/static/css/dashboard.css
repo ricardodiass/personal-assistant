@@ -1479,3 +1479,297 @@ h2 {
         font-size: 28px;
     }
 }
+
+/* Metas financeiras e acompanhamento de aportes */
+.financial-goals-panel {
+    margin-top: 18px;
+    margin-bottom: 22px;
+}
+
+.goals-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+}
+
+.goal-summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.goal-summary-card span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.goal-summary-card strong {
+    font-size: clamp(19px, 2vw, 25px);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.goal-editor,
+.goals-list-section,
+.contributions-history-section {
+    margin-top: 24px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+}
+
+.goal-editor h4,
+.goals-list-header h4,
+.contributions-history-section h4 {
+    margin: 0 0 16px;
+    font-size: 15px;
+    font-weight: 750;
+}
+
+.financial-goal-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.financial-goal-form-grid .form-field {
+    min-width: 0;
+}
+
+.financial-goal-form-grid input,
+.financial-goal-form-grid select {
+    width: 100%;
+    min-width: 0;
+}
+
+.goal-editor .form-actions {
+    margin-top: 18px;
+}
+
+.goals-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.financial-goals-list,
+#financial-goals-list {
+    display: grid;
+    gap: 16px;
+}
+
+.financial-goal-card {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.financial-goal-card-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.financial-goal-title-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    min-width: 0;
+}
+
+.financial-goal-name {
+    margin: 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.financial-goal-type {
+    display: inline-block;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.financial-goal-target {
+    margin: 12px 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.financial-goal-progress-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 12px;
+}
+
+.financial-goal-progress-row strong {
+    font-size: 13px;
+}
+
+.goal-progress-track {
+    width: 100%;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--border);
+}
+
+.goal-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--green);
+    transition: width .2s ease;
+}
+
+.financial-goal-values {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.financial-goal-value-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.financial-goal-value-item span,
+.financial-goal-date {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.financial-goal-value-item strong {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.financial-goal-date {
+    margin: 14px 0 0;
+}
+
+.financial-goal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.button-secondary,
+.goal-delete-button {
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.button-secondary:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.goal-delete-button {
+    color: var(--red);
+}
+
+.goal-delete-button:hover {
+    background: var(--red-light);
+}
+
+.financial-contributions-list,
+#financial-contributions-list {
+    display: grid;
+    gap: 10px;
+}
+
+.financial-contribution-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.financial-contribution-details {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.financial-contribution-details strong {
+    font-size: 14px;
+}
+
+.financial-contribution-details span,
+.financial-contribution-notes {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.financial-contribution-notes {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+    .goals-summary-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .goal-summary-card {
+        padding: 16px;
+    }
+
+    .financial-goal-form-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .financial-goal-card {
+        padding: 17px;
+    }
+
+    .financial-contribution-item {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .financial-contribution-notes {
+        text-align: left;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .goal-progress-fill {
+        transition: none;
+    }
+}
