@@ -36,6 +36,9 @@ const transactionPageSizeSelect = document.getElementById("transaction-page-size
 const transactionsPreviousButton = document.getElementById("transactions-previous");
 const transactionsNextButton = document.getElementById("transactions-next");
 const transactionsPageInfo = document.getElementById("transactions-page-info");
+const exportTransactionsButton = document.getElementById(
+    "export-transactions-button",
+);
 
 let currentTransactions = [];
 let currentPage = 1;
@@ -911,6 +914,140 @@ function setTransactionDateRangeToMonth(year, month) {
         `${year}-${monthText}-${String(lastDay).padStart(2, "0")}`;
 }
 
+
+function csvCell(value, protectFormula = false) {
+    let text = String(value ?? "");
+
+    // Evita que textos digitados pelo usuário sejam interpretados
+    // como fórmulas ao abrir o arquivo em uma planilha.
+    if (protectFormula && /^[\t\r\n=+\-@]/.test(text)) {
+        text = "'" + text;
+    }
+
+    return '"' + text.replace(/"/g, '""') + '"';
+}
+
+async function exportTransactionsCsv() {
+    const startDate = transactionStartDateFilter.value;
+    const endDate = transactionEndDateFilter.value;
+
+    if (startDate && endDate && startDate > endDate) {
+        transactionsMessage.textContent =
+            "A data inicial não pode ser posterior à data final.";
+        return;
+    }
+
+    exportTransactionsButton.disabled = true;
+    exportTransactionsButton.textContent = "Exportando...";
+
+    try {
+        // Usa os mesmos filtros da tabela, mas percorre todas as páginas.
+        const params = new URLSearchParams({
+            page: "1",
+            page_size: "100",
+        });
+
+        if (transactionTypeFilter.value) {
+            params.set("tipo", transactionTypeFilter.value);
+        }
+
+        if (transactionCategoryFilter.value) {
+            params.set("categoria", transactionCategoryFilter.value);
+        }
+
+        if (startDate) {
+            params.set("data_inicio", startDate);
+        }
+
+        if (endDate) {
+            params.set("data_fim", endDate);
+        }
+
+        async function fetchPage(page) {
+            params.set("page", String(page));
+
+            const response = await fetch(
+                `/transactions/paginated?${params.toString()}`,
+                {
+                    headers: {
+                        Accept: "application/json",
+                    },
+                },
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    await readErrorMessage(
+                        response,
+                        "Não foi possível exportar as movimentações.",
+                    ),
+                );
+            }
+
+            return response.json();
+        }
+
+        const firstPage = await fetchPage(1);
+        const allTransactions = [...firstPage.items];
+
+        for (
+            let page = 2;
+            page <= firstPage.total_pages;
+            page += 1
+        ) {
+            const pageData = await fetchPage(page);
+            allTransactions.push(...pageData.items);
+        }
+
+        const rows = [
+            ["Data", "Descrição", "Categoria", "Tipo", "Valor (R$)"],
+            ...allTransactions.map((transaction) => [
+                formatTransactionDate(transaction.transaction_date),
+                transaction.description,
+                transaction.category,
+                transaction.type === "receita" ? "Receita" : "Despesa",
+                Number(transaction.amount).toFixed(2).replace(".", ","),
+            ]),
+        ];
+
+        const csv = "\uFEFF" + rows.map((row) =>
+            row.map((value, index) =>
+                csvCell(value, index >= 1 && index <= 3),
+            ).join(";"),
+        ).join("\r\n");
+
+        const blob = new Blob([csv], {
+            type: "text/csv;charset=utf-8;",
+        });
+
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        const filename = `movimentacoes_${startDate || "inicio"}_${
+            endDate || "sem_limite"
+        }.csv`;
+
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+        transactionsMessage.textContent =
+            `CSV exportado com ${allTransactions.length} movimentação(ões).`;
+    } catch (error) {
+        console.error("Erro ao exportar CSV:", error);
+
+        transactionsMessage.textContent =
+            error.message || "Não foi possível exportar o CSV.";
+    } finally {
+        exportTransactionsButton.disabled = false;
+        exportTransactionsButton.textContent = "Exportar CSV";
+    }
+}
+
 function handleDashboardPeriodChange() {
     const year = Number(yearInput.value);
     const month = Number(monthInput.value);
@@ -1455,6 +1592,11 @@ function initializeDashboard() {
             loadTransactions(Number(yearInput.value), Number(monthInput.value));
         }
     });
+
+    exportTransactionsButton.addEventListener(
+        "click",
+        exportTransactionsCsv,
+    );
 
     loadDashboard();
 }
