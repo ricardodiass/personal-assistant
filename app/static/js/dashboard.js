@@ -27,6 +27,48 @@ const financialDiagnosisStatus = document.getElementById(
 const financialDiagnosis = document.getElementById(
     "financial-diagnosis",
 );
+
+const investmentRecommendationTitle = document.getElementById(
+    "investment-recommendation-title",
+);
+const investmentRecommendationAmount = document.getElementById(
+    "investment-recommendation-amount",
+);
+const investmentRecommendationStatus = document.getElementById(
+    "investment-recommendation-status",
+);
+const investmentRecommendationText = document.getElementById(
+    "investment-recommendation-text",
+);
+const reserveContributionAmount = document.getElementById(
+    "reserve-contribution-amount",
+);
+const emergencyReserveTarget = document.getElementById(
+    "emergency-reserve-target",
+);
+
+const financialProfileForm = document.getElementById(
+    "financial-profile-form",
+);
+const emergencyReserveInput = document.getElementById(
+    "emergency-reserve-balance",
+);
+const highInterestDebtInput = document.getElementById(
+    "high-interest-debt-balance",
+);
+const upcomingCommitmentsInput = document.getElementById(
+    "upcoming-commitments",
+);
+const reserveMonthsInput = document.getElementById("reserve-months");
+const investmentRateInput = document.getElementById(
+    "investment-rate-percent",
+);
+const saveFinancialProfileButton = document.getElementById(
+    "save-financial-profile-button",
+);
+const financialProfileFormMessage = document.getElementById(
+    "financial-profile-form-message",
+);
 const categoriesElement = document.getElementById("categories-list");
 const budgetsElement = document.getElementById("budgets-list");
 const categoryChartElement = document.getElementById("category-chart");
@@ -1189,6 +1231,212 @@ function handleDashboardPeriodChange() {
     loadDashboard();
 }
 
+function showFinancialProfileMessage(text, type = "") {
+    financialProfileFormMessage.textContent = text;
+    financialProfileFormMessage.className = "form-feedback";
+
+    if (type) {
+        financialProfileFormMessage.classList.add(type);
+    }
+}
+
+async function loadFinancialProfile() {
+    try {
+        const response = await fetch("/financial-profile", {
+            headers: { Accept: "application/json" },
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível carregar o perfil financeiro.",
+                ),
+            );
+        }
+
+        const profile = await response.json();
+
+        emergencyReserveInput.value = profile.emergency_reserve_balance;
+        highInterestDebtInput.value = profile.high_interest_debt_balance;
+        upcomingCommitmentsInput.value = profile.upcoming_commitments;
+        reserveMonthsInput.value = String(profile.reserve_months);
+        investmentRateInput.value = profile.investment_rate_percent;
+    } catch (error) {
+        console.error("Erro ao carregar o perfil financeiro:", error);
+
+        showFinancialProfileMessage(
+            "Não foi possível carregar o perfil. Confira a conexão com a API.",
+            "error",
+        );
+    }
+}
+
+async function submitFinancialProfile(event) {
+    event.preventDefault();
+
+    const payload = {
+        emergency_reserve_balance: emergencyReserveInput.value,
+        high_interest_debt_balance: highInterestDebtInput.value,
+        upcoming_commitments: upcomingCommitmentsInput.value,
+        reserve_months: Number(reserveMonthsInput.value),
+        investment_rate_percent: investmentRateInput.value,
+    };
+
+    saveFinancialProfileButton.disabled = true;
+    showFinancialProfileMessage("Salvando perfil financeiro...");
+
+    try {
+        const response = await fetch("/financial-profile", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível salvar o perfil financeiro.",
+                ),
+            );
+        }
+
+        const profile = await response.json();
+
+        emergencyReserveInput.value = profile.emergency_reserve_balance;
+        highInterestDebtInput.value = profile.high_interest_debt_balance;
+        upcomingCommitmentsInput.value = profile.upcoming_commitments;
+        reserveMonthsInput.value = String(profile.reserve_months);
+        investmentRateInput.value = profile.investment_rate_percent;
+
+        showFinancialProfileMessage(
+            "Perfil salvo. Recalculando a recomendação...",
+            "success",
+        );
+
+        await loadInvestmentRecommendation(
+            Number(yearInput.value),
+            Number(monthInput.value),
+        );
+
+        showFinancialProfileMessage(
+            "Perfil financeiro salvo e recomendação atualizada.",
+            "success",
+        );
+    } catch (error) {
+        console.error("Erro ao salvar o perfil financeiro:", error);
+
+        showFinancialProfileMessage(
+            error.message || "Não foi possível salvar o perfil financeiro.",
+            "error",
+        );
+    } finally {
+        saveFinancialProfileButton.disabled = false;
+    }
+}
+
+async function loadInvestmentRecommendation(year, month) {
+    const params = new URLSearchParams({
+        year: String(year),
+        month: String(month),
+    });
+
+    try {
+        const response = await fetch(
+            `/financial-profile/recommendation?${params.toString()}`,
+            {
+                headers: { Accept: "application/json" },
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível calcular a recomendação.",
+                ),
+            );
+        }
+
+        const data = await response.json();
+
+        const statusLabels = {
+            prioritize_debt: "Priorize as dívidas",
+            insufficient_history: "Histórico insuficiente",
+            build_reserve: "Priorize a reserva",
+            no_monthly_surplus: "Sem sobra no período",
+            no_sustainable_surplus: "Sobra não sustentável",
+            potential_investment: "Investimento potencial",
+            no_available_margin: "Sem margem disponível",
+        };
+
+        const isReserveRecommendation = data.status === "build_reserve";
+        const isInvestmentRecommendation =
+            data.status === "potential_investment";
+
+        if (isReserveRecommendation) {
+            investmentRecommendationTitle.textContent =
+                "Aporte potencial para reserva";
+            investmentRecommendationAmount.textContent = formatCurrency(
+                data.aporte_sugerido_para_reserva,
+            );
+        } else if (isInvestmentRecommendation) {
+            investmentRecommendationTitle.textContent =
+                "Investimento potencial";
+            investmentRecommendationAmount.textContent = formatCurrency(
+                data.investimento_sugerido,
+            );
+        } else if (data.status === "insufficient_history") {
+            investmentRecommendationTitle.textContent =
+                "Estimativa de aporte";
+            investmentRecommendationAmount.textContent = "—";
+        } else {
+            investmentRecommendationTitle.textContent =
+                "Estimativa de aporte";
+            investmentRecommendationAmount.textContent = formatCurrency(0);
+        }
+
+        investmentRecommendationStatus.textContent =
+            statusLabels[data.status] || "Análise financeira";
+        investmentRecommendationStatus.className =
+            "recommendation-status";
+
+        if (data.status === "potential_investment") {
+            investmentRecommendationStatus.classList.add("positive");
+        } else if (
+            data.status === "prioritize_debt"
+            || data.status === "no_monthly_surplus"
+        ) {
+            investmentRecommendationStatus.classList.add("negative");
+        } else {
+            investmentRecommendationStatus.classList.add("warning");
+        }
+
+        investmentRecommendationText.textContent = data.recomendacao;
+        reserveContributionAmount.textContent = formatCurrency(
+            data.aporte_sugerido_para_reserva,
+        );
+
+        emergencyReserveTarget.textContent = data.meta_reserva === null
+            ? "Aguardando histórico"
+            : formatCurrency(data.meta_reserva);
+    } catch (error) {
+        console.error("Erro ao calcular recomendação financeira:", error);
+
+        investmentRecommendationTitle.textContent = "Estimativa indisponível";
+        investmentRecommendationAmount.textContent = "—";
+        investmentRecommendationStatus.textContent = "Não foi possível analisar";
+        investmentRecommendationText.textContent =
+            "Confira a conexão com a API e atualize o painel para tentar novamente.";
+        reserveContributionAmount.textContent = "—";
+        emergencyReserveTarget.textContent = "—";
+    }
+}
+
 async function loadDashboard() {
     const month = Number(monthInput.value);
     const year = Number(yearInput.value);
@@ -1242,6 +1490,7 @@ async function loadDashboard() {
         await Promise.all([
             loadTransactions(year, month),
             loadMonthlyHistory(year, month),
+            loadInvestmentRecommendation(year, month),
         ]);
     } catch (error) {
         console.error("Erro ao carregar o painel financeiro:", error);
@@ -1694,6 +1943,12 @@ function initializeDashboard() {
 
     transactionForm.addEventListener("submit", submitTransaction);
     budgetForm.addEventListener("submit", submitBudget);
+    financialProfileForm.addEventListener(
+        "submit",
+        submitFinancialProfile,
+    );
+
+    loadFinancialProfile();
 
     transactionTypeFilter.addEventListener("change", applyTransactionFilters);
     transactionCategoryFilter.addEventListener("change", applyTransactionFilters);

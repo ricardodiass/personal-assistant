@@ -344,6 +344,169 @@
                     </article>
                 </div>
 
+                <section
+                    class="recommendation-result"
+                    id="investment-recommendation-panel"
+                    aria-labelledby="investment-recommendation-title"
+                    aria-live="polite"
+                >
+                    <div>
+                        <p class="eyebrow">PRÓXIMO PASSO FINANCEIRO</p>
+                        <h3 id="investment-recommendation-title">
+                            Estimativa de aporte
+                        </h3>
+                    </div>
+
+                    <p
+                        id="investment-recommendation-amount"
+                        class="recommendation-amount"
+                    >Calculando...</p>
+
+                    <p
+                        id="investment-recommendation-status"
+                        class="recommendation-status"
+                    >Analisando seus dados...</p>
+
+                    <p
+                        id="investment-recommendation-text"
+                        class="insight-description"
+                    >
+                        A recomendação aparecerá após a análise do histórico
+                        financeiro e do perfil informado.
+                    </p>
+
+                    <div class="recommendation-secondary">
+                        <div>
+                            <span>Aporte potencial para reserva</span>
+                            <strong id="reserve-contribution-amount">
+                                R$ 0,00
+                            </strong>
+                        </div>
+                        <div>
+                            <span>Meta estimada da reserva</span>
+                            <strong id="emergency-reserve-target">
+                                Aguardando dados
+                            </strong>
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    class="financial-profile-editor"
+                    aria-labelledby="financial-profile-title"
+                >
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">PERSONALIZAÇÃO</p>
+                            <h3 id="financial-profile-title">
+                                Seu perfil financeiro
+                            </h3>
+                            <p class="insights-subtitle">
+                                Informe valores que não podem ser deduzidos
+                                automaticamente das movimentações registradas.
+                            </p>
+                        </div>
+                    </div>
+
+                    <form id="financial-profile-form">
+                        <div class="financial-profile-grid">
+                            <div class="form-field">
+                                <label for="emergency-reserve-balance">
+                                    Reserva de emergência atual (R$)
+                                </label>
+                                <input
+                                    id="emergency-reserve-balance"
+                                    name="emergency_reserve_balance"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value="0"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="high-interest-debt-balance">
+                                    Dívidas com juros elevados (R$)
+                                </label>
+                                <input
+                                    id="high-interest-debt-balance"
+                                    name="high_interest_debt_balance"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value="0"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="upcoming-commitments">
+                                    Compromissos futuros não registrados (R$)
+                                </label>
+                                <input
+                                    id="upcoming-commitments"
+                                    name="upcoming_commitments"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value="0"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="reserve-months">
+                                    Meses de despesas para a reserva
+                                </label>
+                                <select
+                                    id="reserve-months"
+                                    name="reserve_months"
+                                    required
+                                >
+                                    <option value="3">3 meses</option>
+                                    <option value="6" selected>6 meses</option>
+                                    <option value="9">9 meses</option>
+                                    <option value="12">12 meses</option>
+                                </select>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="investment-rate-percent">
+                                    Percentual da margem sustentável (%)
+                                </label>
+                                <input
+                                    id="investment-rate-percent"
+                                    name="investment_rate_percent"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    value="20"
+                                    required
+                                >
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button
+                                id="save-financial-profile-button"
+                                class="button-primary"
+                                type="submit"
+                            >
+                                Salvar perfil e recalcular
+                            </button>
+
+                            <p
+                                id="financial-profile-form-message"
+                                class="form-feedback"
+                                role="status"
+                                aria-live="polite"
+                            ></p>
+                        </div>
+                    </form>
+                </section>
+
                 <p class="insights-disclaimer">
                     Análise baseada nas movimentações registradas para o
                     período selecionado. Valores não cadastrados podem

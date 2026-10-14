@@ -141,3 +141,39 @@ class WhatsAppMessageModel(Base):
         ForeignKey("transactions.id"),
         nullable=True,
     )
+
+
+
+class FinancialProfileModel(Base):
+    __tablename__ = "financial_profile"
+
+    # Registro único do perfil padrão do usuário.
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+    )
+    emergency_reserve_balance: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+    )
+    high_interest_debt_balance: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+    )
+    upcoming_commitments: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+    )
+    reserve_months: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=6,
+    )
+    investment_rate_percent: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2),
+        nullable=False,
+        default=Decimal("20.00"),
+    )

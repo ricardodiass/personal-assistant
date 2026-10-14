@@ -1356,3 +1356,126 @@ h2 {
         margin-top: 10px;
     }
 }
+
+/* Recomendação de investimento e perfil financeiro */
+.recommendation-result {
+    margin-top: 22px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.recommendation-result h3,
+.financial-profile-editor h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 750;
+}
+
+.recommendation-amount {
+    margin: 14px 0 8px;
+    color: var(--primary);
+    font-size: clamp(26px, 3vw, 36px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    overflow-wrap: anywhere;
+}
+
+.recommendation-status {
+    display: inline-block;
+    margin: 0 0 12px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.recommendation-status.positive {
+    background: var(--green-light);
+    color: var(--green);
+}
+
+.recommendation-status.warning {
+    background: #fff4df;
+    color: #8a5a00;
+}
+
+.recommendation-status.negative {
+    background: var(--red-light);
+    color: var(--red);
+}
+
+.recommendation-secondary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.recommendation-secondary > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.recommendation-secondary span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.recommendation-secondary strong {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.financial-profile-editor {
+    margin-top: 18px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.financial-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.financial-profile-grid .form-field {
+    min-width: 0;
+}
+
+.financial-profile-grid input,
+.financial-profile-grid select {
+    width: 100%;
+    min-width: 0;
+}
+
+#financial-profile-form .form-actions {
+    margin-top: 18px;
+}
+
+@media (max-width: 760px) {
+    .recommendation-result,
+    .financial-profile-editor {
+        padding: 18px 16px;
+    }
+
+    .financial-profile-grid,
+    .recommendation-secondary {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .recommendation-amount {
+        font-size: 28px;
+    }
+}

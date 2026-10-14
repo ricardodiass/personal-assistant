@@ -118,3 +118,42 @@ def test_dashboard_includes_financial_insights():
     css_response = client.get("/static/css/dashboard.css")
     assert css_response.status_code == 200
     assert ".financial-insights-grid" in css_response.text
+
+
+def test_dashboard_includes_investment_recommendation_and_profile_form():
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+
+    for element_id in [
+        "investment-recommendation-panel",
+        "investment-recommendation-title",
+        "investment-recommendation-amount",
+        "investment-recommendation-status",
+        "investment-recommendation-text",
+        "reserve-contribution-amount",
+        "emergency-reserve-target",
+        "financial-profile-form",
+        "emergency-reserve-balance",
+        "high-interest-debt-balance",
+        "upcoming-commitments",
+        "reserve-months",
+        "investment-rate-percent",
+        "save-financial-profile-button",
+        "financial-profile-form-message",
+    ]:
+        assert f'id="{element_id}"' in response.text
+
+    javascript_response = client.get("/static/js/dashboard.js")
+    assert javascript_response.status_code == 200
+
+    javascript = javascript_response.text
+    assert 'fetch("/financial-profile"' in javascript
+    assert "/financial-profile/recommendation?" in javascript
+    assert "submitFinancialProfile" in javascript
+    assert "loadInvestmentRecommendation" in javascript
+
+    css_response = client.get("/static/css/dashboard.css")
+    assert css_response.status_code == 200
+    assert ".recommendation-result" in css_response.text
+    assert ".financial-profile-editor" in css_response.text
