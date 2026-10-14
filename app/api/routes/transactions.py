@@ -1,10 +1,19 @@
+
 import csv
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from io import StringIO
-from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    Response,
+    File,
+    UploadFile,
+)
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -217,6 +226,183 @@ def export_transactions_csv(
             "X-Exported-Records": str(len(transactions)),
         },
     )
+
+    
+@router.post("/import.csv")
+def import_transactions_csv(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(
+            status_code=400,
+            detail="Envie um arquivo com extensão .csv.",
+        )
+
+    try:
+        content = file.file.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=400,
+            detail="O arquivo deve utilizar codificação UTF-8.",
+        )
+
+    if not content.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="O arquivo CSV está vazio.",
+        )
+
+    reader = csv.DictReader(
+        StringIO(content, newline=""),
+        delimiter=";",
+    )
+
+    required_columns = {
+        "Data",
+        "Descrição",
+        "Categoria",
+        "Tipo",
+        "Valor (R$)",
+    }
+
+    if not reader.fieldnames or not required_columns.issubset(
+        set(reader.fieldnames)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Cabeçalhos inválidos. Utilize: Data;Descrição;"
+                "Categoria;Tipo;Valor (R$)."
+            ),
+        )
+
+    imported = 0
+    duplicates = 0
+    invalid = []
+
+    seen = set()
+    pending = []
+
+    # Carrega as transações existentes para evitar reimportações.
+    existing_transactions = db.query(TransactionModel).all()
+
+    existing_keys = {
+        (
+            transaction.type,
+            transaction.description.strip().casefold(),
+            transaction.category.strip().casefold(),
+            transaction.transaction_date,
+            Decimal(str(transaction.amount)),
+        )
+        for transaction in existing_transactions
+    }
+
+    for line_number, row in enumerate(reader, start=2):
+        try:
+            transaction_date = datetime.strptime(
+                (row.get("Data") or "").strip(),
+                "%d/%m/%Y",
+            ).date()
+
+            description = (row.get("Descrição") or "").strip()
+            category = (row.get("Categoria") or "").strip()
+            transaction_type = (row.get("Tipo") or "").strip().lower()
+
+            amount_text = (row.get("Valor (R$)") or "").strip()
+
+            # Aceita valores brasileiros como 125,50 ou 1.250,50.
+            if not amount_text:
+                raise ValueError("O valor não pode estar vazio.")
+
+            if "," in amount_text:
+                if amount_text.count(",") != 1:
+                    raise ValueError("Formato de valor inválido.")
+
+                integer_part, decimal_part = amount_text.split(",")
+
+                if (
+                    not integer_part
+                    or not integer_part.isdigit()
+                    or (decimal_part and not decimal_part.isdigit())
+                    or len(decimal_part) not in (1, 2)
+                ):
+                    raise ValueError("Formato de valor inválido.")
+
+                amount_text = integer_part + "." + decimal_part
+            elif not amount_text.isdigit():
+                raise ValueError(
+                    "Informe o valor no formato brasileiro, por exemplo 125,50."
+                )
+
+            if transaction_type not in ("receita", "despesa"):
+                raise ValueError("Tipo deve ser Receita ou Despesa.")
+
+            amount = Decimal(amount_text)
+
+            if not description or len(description) > 200:
+                raise ValueError(
+                    "Descrição vazia ou maior que 200 caracteres."
+                )
+
+            if not category or len(category) > 50:
+                raise ValueError(
+                    "Categoria vazia ou maior que 50 caracteres."
+                )
+
+            if not amount.is_finite() or amount <= 0:
+                raise ValueError("O valor deve ser maior que zero.")
+
+            if amount.as_tuple().exponent < -2:
+                raise ValueError(
+                    "O valor pode ter no máximo duas casas decimais."
+                )
+
+            if amount >= Decimal("10000000000"):
+                raise ValueError("O valor excede o limite permitido.")
+
+            key = (
+                transaction_type,
+                description.casefold(),
+                category.casefold(),
+                transaction_date,
+                amount,
+            )
+
+            # Detecta duplicatas no banco ou repetidas no próprio arquivo.
+            if key in existing_keys or key in seen:
+                duplicates += 1
+                continue
+
+            seen.add(key)
+
+            pending.append(
+                TransactionModel(
+                    type=transaction_type,
+                    description=description,
+                    amount=amount,
+                    category=category,
+                    transaction_date=transaction_date,
+                )
+            )
+
+        except (ValueError, InvalidOperation, TypeError) as exc:
+            invalid.append({
+                "linha": line_number,
+                "erro": str(exc) or "Dados inválidos.",
+            })
+
+    if pending:
+        db.add_all(pending)
+        db.commit()
+        imported = len(pending)
+
+    return {
+        "importadas": imported,
+        "duplicadas": duplicates,
+        "invalidas": len(invalid),
+        "detalhes_invalidos": invalid,
+    }
 
 
 @router.get("/paginated", response_model=TransactionPageResponse)
