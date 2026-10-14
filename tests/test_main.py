@@ -99,6 +99,14 @@ def test_webhook_receive_text_message(monkeypatch):
     monkeypatch.setattr(
         settings, "whatsapp_app_secret", TEST_APP_SECRET
     )
+    monkeypatch.setattr(
+        "app.api.routes.webhook.process_incoming_message",
+        lambda *args, **kwargs: {
+            "duplicate": False,
+            "status": "ignored",
+            "transaction": None,
+        },
+    )
 
     payload = {
         "object": "whatsapp_business_account",

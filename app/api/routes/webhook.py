@@ -1,13 +1,25 @@
 import hashlib
 import hmac
+import logging
+import re
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import PlainTextResponse
+from sqlalchemy.orm import Session
 
+from app.core.database import get_db
 from app.core.settings import settings
+from app.services.whatsapp import (
+    WhatsAppAPIError,
+    WhatsAppConfigurationError,
+    send_text_message,
+)
+from app.services.whatsapp_transactions import process_incoming_message
+
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/webhook", tags=["WhatsApp"])
-
 
 
 def is_valid_signature(payload: bytes, signature: str | None) -> bool:
@@ -23,6 +35,51 @@ def is_valid_signature(payload: bytes, signature: str | None) -> bool:
     ).hexdigest()
 
     return hmac.compare_digest(expected_signature, signature)
+
+
+def is_authorized_sender(sender: str) -> bool:
+    configured_senders = settings.whatsapp_allowed_senders.split(",")
+
+    allowed = {
+        re.sub(r"\\D", "", item)
+        for item in configured_senders
+        if re.sub(r"\\D", "", item)
+    }
+
+    normalized_sender = re.sub(r"\\D", "", sender)
+
+    return bool(normalized_sender and normalized_sender in allowed)
+
+
+def build_auto_reply(result: dict) -> str:
+    transaction = result.get("transaction")
+
+    if result["status"] == "processed" and transaction is not None:
+        amount = f"{transaction.amount:,.2f}"
+        amount = (
+            amount.replace(",", "X")
+            .replace(".", ",")
+            .replace("X", ".")
+        )
+
+        transaction_type = (
+            "Receita" if transaction.type == "receita" else "Despesa"
+        )
+
+        return (
+            "✅ Movimentação registrada!\n"
+            f"Tipo: {transaction_type}\n"
+            f"Descrição: {transaction.description}\n"
+            f"Valor: R$ {amount}\n"
+            f"Categoria: {transaction.category}"
+        )
+
+    return (
+        "Não consegui identificar uma movimentação financeira.\n\n"
+        "Experimente enviar uma mensagem neste formato:\n"
+        "• Gastei 35,90 no almoço\n"
+        "• Recebi 200,00 de freelance"
+    )
 
 
 @router.get("", response_class=PlainTextResponse)
@@ -44,9 +101,11 @@ def verify_webhook(
     )
 
 
-
 @router.post("")
-async def receive_webhook(request: Request):
+async def receive_webhook(
+    request: Request,
+    db: Session = Depends(get_db),
+):
     signature = request.headers.get("X-Hub-Signature-256")
     raw_payload = await request.body()
 
@@ -71,14 +130,64 @@ async def receive_webhook(request: Request):
             value = change.get("value", {})
 
             for message in value.get("messages", []):
-                messages.append(
-                    {
-                        "from": message.get("from"),
-                        "id": message.get("id"),
-                        "type": message.get("type"),
-                        "text": message.get("text", {}).get("body"),
-                    }
+                extracted = {
+                    "from": message.get("from"),
+                    "id": message.get("id"),
+                    "type": message.get("type"),
+                    "text": message.get("text", {}).get("body"),
+                }
+                messages.append(extracted)
+
+                message_id = extracted["id"]
+                sender = extracted["from"]
+                message_type = extracted["type"]
+
+                if not (
+                    isinstance(message_id, str)
+                    and message_id.strip()
+                    and isinstance(sender, str)
+                    and sender.strip()
+                    and isinstance(message_type, str)
+                    and message_type.strip()
+                ):
+                    continue
+
+                if not is_authorized_sender(sender):
+                    logger.warning(
+                        "Mensagem ignorada: remetente não autorizado "
+                        "(message_id=%s)",
+                        message_id,
+                    )
+                    continue
+
+                result = process_incoming_message(
+                    db,
+                    message_id=message_id,
+                    sender=sender,
+                    message_type=message_type,
+                    text=extracted["text"],
                 )
+
+                if (
+                    settings.whatsapp_auto_reply_enabled
+                    and not result["duplicate"]
+                    and message_type == "text"
+                ):
+                    reply = build_auto_reply(result)
+
+                    try:
+                        await send_text_message(sender, reply)
+                    except (
+                        WhatsAppAPIError,
+                        WhatsAppConfigurationError,
+                    ):
+                        # A mensagem recebida já foi registrada no banco.
+                        # Não falhamos o webhook por erro no envio da resposta.
+                        logger.exception(
+                            "Falha ao enviar resposta automática "
+                            "para a mensagem %s",
+                            message_id,
+                        )
 
     return {
         "status": "received",

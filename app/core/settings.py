@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     whatsapp_access_token: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_app_secret: str = ""
+    whatsapp_auto_reply_enabled: bool = False
+    whatsapp_allowed_senders: str = ""
     whatsapp_api_version: str = "v26.0"
     whatsapp_alert_recipient: str = ""
     whatsapp_alert_trigger_token: str = ""
