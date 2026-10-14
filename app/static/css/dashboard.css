@@ -1191,3 +1191,59 @@ h2 {
         margin-bottom: 16px;
     }
 }
+
+/* Paginação do histórico financeiro */
+.transaction-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.transaction-pagination span {
+    color: var(--muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.transaction-pagination button {
+    min-width: 94px;
+    min-height: 36px;
+}
+
+.transaction-pagination button:disabled {
+    cursor: not-allowed;
+    opacity: .45;
+}
+
+.transaction-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 1000px) {
+    .transaction-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .transaction-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .transaction-pagination {
+        flex-wrap: wrap;
+    }
+
+    .transaction-pagination span {
+        order: -1;
+        width: 100%;
+    }
+
+    .transaction-pagination button {
+        flex: 1;
+    }
+}

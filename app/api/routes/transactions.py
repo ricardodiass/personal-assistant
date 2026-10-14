@@ -69,6 +69,15 @@ class MonthlySummaryResponse(BaseModel):
     saldo: Decimal
 
 
+class TransactionPageResponse(BaseModel):
+    items: list[TransactionResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    categories: list[str]
+
+
 @router.post("/", response_model=TransactionResponse, status_code=201)
 def create_transaction(
     data: TransactionCreate,
@@ -125,6 +134,92 @@ def list_transactions(
         TransactionModel.transaction_date.desc(),
         TransactionModel.id.desc(),
     ).all()
+
+
+@router.get("/paginated", response_model=TransactionPageResponse)
+def list_transactions_paginated(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+    tipo: Literal["receita", "despesa"] | None = None,
+    categoria: str | None = Query(default=None, min_length=1, max_length=50),
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
+    db: Session = Depends(get_db),
+):
+    if data_inicio and data_fim and data_inicio > data_fim:
+        raise HTTPException(
+            status_code=422,
+            detail="A data inicial não pode ser posterior à data final.",
+        )
+
+    query = db.query(TransactionModel)
+
+    if tipo is not None:
+        query = query.filter(TransactionModel.type == tipo)
+
+    if categoria is not None:
+        query = query.filter(TransactionModel.category == categoria)
+
+    if data_inicio is not None:
+        query = query.filter(
+            TransactionModel.transaction_date >= data_inicio
+        )
+
+    if data_fim is not None:
+        query = query.filter(
+            TransactionModel.transaction_date <= data_fim
+        )
+
+    total = query.count()
+
+    # Categorias disponíveis para o período e tipo selecionados.
+    # A consulta não limita as opções às linhas da página atual.
+    categories_query = db.query(
+        TransactionModel.category
+    ).distinct()
+
+    if tipo is not None:
+        categories_query = categories_query.filter(
+            TransactionModel.type == tipo
+        )
+
+    if data_inicio is not None:
+        categories_query = categories_query.filter(
+            TransactionModel.transaction_date >= data_inicio
+        )
+
+    if data_fim is not None:
+        categories_query = categories_query.filter(
+            TransactionModel.transaction_date <= data_fim
+        )
+
+    categories = [
+        row[0]
+        for row in categories_query.order_by(
+            TransactionModel.category.asc()
+        ).all()
+    ]
+
+    transactions = (
+        query.order_by(
+            TransactionModel.transaction_date.desc(),
+            TransactionModel.id.desc(),
+        )
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+
+    total_pages = max(1, (total + page_size - 1) // page_size)
+
+    return {
+        "items": transactions,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "categories": categories,
+    }
 
 
 @router.get("/summary", response_model=MonthlySummaryResponse)

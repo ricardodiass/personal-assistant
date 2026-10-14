@@ -62,3 +62,34 @@ def test_dashboard_javascript_handles_transaction_submission():
     assert "response.ok" in javascript
     assert "Movimentação salva com sucesso!" in javascript
     assert "Não foi possível salvar a movimentação." in javascript
+
+
+def test_dashboard_includes_period_filters_and_pagination():
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+
+    for element_id in [
+        "transaction-start-date-filter",
+        "transaction-end-date-filter",
+        "transaction-page-size",
+        "transaction-pagination",
+        "transactions-previous",
+        "transactions-next",
+        "transactions-page-info",
+    ]:
+        assert f'id="{element_id}"' in response.text
+
+
+def test_dashboard_javascript_uses_paginated_transactions_api():
+    response = client.get("/static/js/dashboard.js")
+
+    assert response.status_code == 200
+    javascript = response.text
+
+    assert "/transactions/paginated?" in javascript
+    assert "data.total_pages" in javascript
+    assert "transactionsPreviousButton" in javascript
+    assert "transactionsNextButton" in javascript
+    assert "transactionStartDateFilter" in javascript
+    assert "transactionEndDateFilter" in javascript

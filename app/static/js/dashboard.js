@@ -30,8 +30,17 @@ const transactionsList = document.getElementById("transactions-list");
 const transactionsMessage = document.getElementById("transactions-message");
 const transactionTypeFilter = document.getElementById("transaction-type-filter");
 const transactionCategoryFilter = document.getElementById("transaction-category-filter");
+const transactionStartDateFilter = document.getElementById("transaction-start-date-filter");
+const transactionEndDateFilter = document.getElementById("transaction-end-date-filter");
+const transactionPageSizeSelect = document.getElementById("transaction-page-size");
+const transactionsPreviousButton = document.getElementById("transactions-previous");
+const transactionsNextButton = document.getElementById("transactions-next");
+const transactionsPageInfo = document.getElementById("transactions-page-info");
 
 let currentTransactions = [];
+let currentPage = 1;
+let currentPageSize = 10;
+let currentTotalPages = 1;
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -681,56 +690,51 @@ function renderDashboard(data) {
     renderBudgets(data.orcamentos || []);
 }
 
-function populateCategoryFilter(transactions) {
+function populateCategoryFilter(categories) {
     const previousCategory = transactionCategoryFilter.value;
+    const values = new Set(categories.filter(Boolean));
 
-    const categories = [
-        ...new Set(
-            transactions
-                .map((transaction) => transaction.category)
-                .filter(Boolean),
-        ),
-    ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    // Preserva uma categoria selecionada mesmo se a página atual não
+    // contiver lançamentos dessa categoria.
+    if (previousCategory) {
+        values.add(previousCategory);
+    }
 
     transactionCategoryFilter.replaceChildren();
 
-    const allOption = createElement(
-        "option",
-        "",
-        "Todas as categorias",
-    );
+    const allOption = createElement("option", "", "Todas as categorias");
     allOption.value = "";
     transactionCategoryFilter.append(allOption);
 
-    for (const category of categories) {
+    for (const category of [...values].sort((a, b) =>
+        a.localeCompare(b, "pt-BR")
+    )) {
         const option = createElement("option", "", category);
         option.value = category;
         transactionCategoryFilter.append(option);
     }
 
-    transactionCategoryFilter.value = categories.includes(previousCategory)
-        ? previousCategory
-        : "";
+    transactionCategoryFilter.value = previousCategory;
 }
 
 function applyTransactionFilters() {
-    const selectedType = transactionTypeFilter.value;
-    const selectedCategory = transactionCategoryFilter.value;
+    currentPage = 1;
+    loadTransactions(Number(yearInput.value), Number(monthInput.value));
+}
 
-    const filteredTransactions = currentTransactions.filter((transaction) => {
-        const matchesType =
-            !selectedType || transaction.type === selectedType;
-        const matchesCategory =
-            !selectedCategory || transaction.category === selectedCategory;
+function updatePaginationControls(total, page, pageSize, totalPages) {
+    currentPage = page;
+    currentPageSize = pageSize;
+    currentTotalPages = totalPages;
 
-        return matchesType && matchesCategory;
-    });
+    const first = total === 0 ? 0 : ((page - 1) * pageSize) + 1;
+    const last = Math.min(page * pageSize, total);
 
-    renderTransactions(filteredTransactions);
+    transactionsPageInfo.textContent =
+        `Exibindo ${first}–${last} de ${total} · Página ${page} de ${totalPages}`;
 
-    transactionsMessage.textContent =
-        `Exibindo ${filteredTransactions.length} de ` +
-        `${currentTransactions.length} movimentação(ões).`;
+    transactionsPreviousButton.disabled = page <= 1;
+    transactionsNextButton.disabled = page >= totalPages;
 }
 
 function renderTransactions(transactions) {
@@ -741,7 +745,7 @@ function renderTransactions(transactions) {
         const cell = createElement(
             "td",
             "empty-state",
-            "Nenhuma movimentação registrada neste mês.",
+            "Nenhuma movimentação encontrada para os filtros selecionados.",
         );
 
         cell.colSpan = 6;
@@ -754,7 +758,6 @@ function renderTransactions(transactions) {
         const isIncome = transaction.type === "receita";
         const typeClass = isIncome ? "income" : "expense";
         const typeLabel = isIncome ? "Receita" : "Despesa";
-
         const row = createElement("tr", "");
 
         row.append(
@@ -773,11 +776,7 @@ function renderTransactions(transactions) {
 
         const typeCell = createElement("td", "");
         typeCell.append(
-            createElement(
-                "span",
-                `transaction-type ${typeClass}`,
-                typeLabel,
-            ),
+            createElement("span", `transaction-type ${typeClass}`, typeLabel),
         );
         row.append(typeCell);
 
@@ -802,9 +801,7 @@ function renderTransactions(transactions) {
             "aria-label",
             `Editar ${transaction.description}`,
         );
-        editButton.addEventListener("click", () => {
-            editTransaction(transaction);
-        });
+        editButton.addEventListener("click", () => editTransaction(transaction));
 
         const deleteButton = createElement(
             "button",
@@ -816,14 +813,11 @@ function renderTransactions(transactions) {
             "aria-label",
             `Excluir ${transaction.description}`,
         );
-        deleteButton.addEventListener("click", () => {
-            deleteTransaction(transaction);
-        });
+        deleteButton.addEventListener("click", () => deleteTransaction(transaction));
 
         actions.append(editButton, deleteButton);
         actionsCell.append(actions);
         row.append(actionsCell);
-
         transactionsList.append(row);
     }
 }
@@ -832,21 +826,40 @@ async function loadTransactions(year, month) {
     transactionsMessage.textContent = "Carregando movimentações...";
     transactionsList.replaceChildren();
 
-    const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, "0")}-${lastDay}`;
+    const startDate = transactionStartDateFilter.value;
+    const endDate = transactionEndDateFilter.value;
+
+    if (startDate && endDate && startDate > endDate) {
+        transactionsMessage.textContent =
+            "A data inicial não pode ser posterior à data final.";
+        currentTransactions = [];
+        renderTransactions([]);
+        updatePaginationControls(0, 1, currentPageSize, 1);
+        return;
+    }
+
+    currentPageSize = Number(transactionPageSizeSelect.value) || 10;
 
     const params = new URLSearchParams({
-        data_inicio: startDate,
-        data_fim: endDate,
+        page: String(currentPage),
+        page_size: String(currentPageSize),
     });
 
+    const type = transactionTypeFilter.value;
+    const category = transactionCategoryFilter.value;
+
+    if (type) params.set("tipo", type);
+    if (category) params.set("categoria", category);
+    if (startDate) params.set("data_inicio", startDate);
+    if (endDate) params.set("data_fim", endDate);
+
     try {
-        const response = await fetch(`/transactions/?${params.toString()}`, {
-            headers: {
-                Accept: "application/json",
+        const response = await fetch(
+            `/transactions/paginated?${params.toString()}`,
+            {
+                headers: { Accept: "application/json" },
             },
-        });
+        );
 
         if (!response.ok) {
             throw new Error(
@@ -857,32 +870,60 @@ async function loadTransactions(year, month) {
             );
         }
 
-        const transactions = await response.json();
+        const data = await response.json();
 
-        currentTransactions = transactions;
-        populateCategoryFilter(currentTransactions);
-        applyTransactionFilters();
+        currentTransactions = data.items;
+        currentPage = data.page;
+        currentTotalPages = data.total_pages;
+
+        populateCategoryFilter(data.categories);
+        renderTransactions(currentTransactions);
+
+        updatePaginationControls(
+            data.total,
+            data.page,
+            data.page_size,
+            data.total_pages,
+        );
+
+        transactionsMessage.textContent =
+            data.total === 1
+                ? "1 movimentação encontrada."
+                : `${data.total} movimentações encontradas.`;
     } catch (error) {
         console.error("Erro ao carregar movimentações:", error);
 
         currentTransactions = [];
-        populateCategoryFilter([]);
-        transactionsList.replaceChildren();
-
-        const row = createElement("tr", "");
-        const cell = createElement(
-            "td",
-            "empty-state",
-            "Não foi possível carregar as movimentações.",
-        );
-
-        cell.colSpan = 6;
-        row.append(cell);
-        transactionsList.append(row);
+        renderTransactions([]);
+        updatePaginationControls(0, 1, currentPageSize, 1);
 
         transactionsMessage.textContent =
-            "Verifique a conexão com a API e tente novamente.";
+            "Não foi possível carregar as movimentações. Verifique a conexão com a API.";
     }
+}
+
+function setTransactionDateRangeToMonth(year, month) {
+    const monthText = String(month).padStart(2, "0");
+    const lastDay = new Date(year, month, 0).getDate();
+
+    transactionStartDateFilter.value = `${year}-${monthText}-01`;
+    transactionEndDateFilter.value =
+        `${year}-${monthText}-${String(lastDay).padStart(2, "0")}`;
+}
+
+function handleDashboardPeriodChange() {
+    const year = Number(yearInput.value);
+    const month = Number(monthInput.value);
+
+    if (
+        Number.isInteger(year) && year >= 2000 && year <= 2100 &&
+        Number.isInteger(month) && month >= 1 && month <= 12
+    ) {
+        setTransactionDateRangeToMonth(year, month);
+    }
+
+    currentPage = 1;
+    loadDashboard();
 }
 
 async function loadDashboard() {
@@ -1374,20 +1415,46 @@ function initializeDashboard() {
     monthInput.value = String(now.getMonth() + 1);
     yearInput.value = String(now.getFullYear());
     transactionDateInput.value = getLocalDateString();
+    setTransactionDateRangeToMonth(
+        Number(yearInput.value),
+        Number(monthInput.value),
+    );
 
     refreshButton.addEventListener("click", loadDashboard);
-    monthInput.addEventListener("change", loadDashboard);
+    monthInput.addEventListener("change", handleDashboardPeriodChange);
 
     yearInput.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
-            loadDashboard();
+            handleDashboardPeriodChange();
         }
     });
 
     transactionForm.addEventListener("submit", submitTransaction);
     budgetForm.addEventListener("submit", submitBudget);
+
     transactionTypeFilter.addEventListener("change", applyTransactionFilters);
     transactionCategoryFilter.addEventListener("change", applyTransactionFilters);
+    transactionStartDateFilter.addEventListener("change", applyTransactionFilters);
+    transactionEndDateFilter.addEventListener("change", applyTransactionFilters);
+
+    transactionPageSizeSelect.addEventListener("change", () => {
+        currentPage = 1;
+        loadTransactions(Number(yearInput.value), Number(monthInput.value));
+    });
+
+    transactionsPreviousButton.addEventListener("click", () => {
+        if (currentPage > 1) {
+            currentPage -= 1;
+            loadTransactions(Number(yearInput.value), Number(monthInput.value));
+        }
+    });
+
+    transactionsNextButton.addEventListener("click", () => {
+        if (currentPage < currentTotalPages) {
+            currentPage += 1;
+            loadTransactions(Number(yearInput.value), Number(monthInput.value));
+        }
+    });
 
     loadDashboard();
 }

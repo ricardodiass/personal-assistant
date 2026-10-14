@@ -343,6 +343,25 @@
                             <option value="">Todas as categorias</option>
                         </select>
                     </div>
+
+                    <div class="form-field">
+                        <label for="transaction-start-date-filter">Data inicial</label>
+                        <input id="transaction-start-date-filter" type="date">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="transaction-end-date-filter">Data final</label>
+                        <input id="transaction-end-date-filter" type="date">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="transaction-page-size">Registros por página</label>
+                        <select id="transaction-page-size">
+                            <option value="10">10</option>
+                            <option value="20">20</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
                 </div>
 
                 <p id="transactions-message" class="form-feedback"
@@ -368,6 +387,30 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+
+                <div id="transaction-pagination" class="transaction-pagination">
+                    <button
+                        id="transactions-previous"
+                        class="transaction-action-button"
+                        type="button"
+                        disabled
+                    >
+                        Anterior
+                    </button>
+
+                    <span id="transactions-page-info" aria-live="polite">
+                        Página 1 de 1
+                    </span>
+
+                    <button
+                        id="transactions-next"
+                        class="transaction-action-button"
+                        type="button"
+                        disabled
+                    >
+                        Próxima
+                    </button>
                 </div>
             </section>
 
