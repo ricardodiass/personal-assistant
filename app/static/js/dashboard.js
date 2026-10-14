@@ -915,18 +915,6 @@ function setTransactionDateRangeToMonth(year, month) {
 }
 
 
-function csvCell(value, protectFormula = false) {
-    let text = String(value ?? "");
-
-    // Evita que textos digitados pelo usuário sejam interpretados
-    // como fórmulas ao abrir o arquivo em uma planilha.
-    if (protectFormula && /^[\t\r\n=+\-@]/.test(text)) {
-        text = "'" + text;
-    }
-
-    return '"' + text.replace(/"/g, '""') + '"';
-}
-
 async function exportTransactionsCsv() {
     const startDate = transactionStartDateFilter.value;
     const endDate = transactionEndDateFilter.value;
@@ -941,11 +929,7 @@ async function exportTransactionsCsv() {
     exportTransactionsButton.textContent = "Exportando...";
 
     try {
-        // Usa os mesmos filtros da tabela, mas percorre todas as páginas.
-        const params = new URLSearchParams({
-            page: "1",
-            page_size: "100",
-        });
+        const params = new URLSearchParams();
 
         if (transactionTypeFilter.value) {
             params.set("tipo", transactionTypeFilter.value);
@@ -963,72 +947,39 @@ async function exportTransactionsCsv() {
             params.set("data_fim", endDate);
         }
 
-        async function fetchPage(page) {
-            params.set("page", String(page));
+        const query = params.toString();
+        const url = query
+            ? `/transactions/export.csv?${query}`
+            : "/transactions/export.csv";
 
-            const response = await fetch(
-                `/transactions/paginated?${params.toString()}`,
-                {
-                    headers: {
-                        Accept: "application/json",
-                    },
-                },
-            );
-
-            if (!response.ok) {
-                throw new Error(
-                    await readErrorMessage(
-                        response,
-                        "Não foi possível exportar as movimentações.",
-                    ),
-                );
-            }
-
-            return response.json();
-        }
-
-        const firstPage = await fetchPage(1);
-        const allTransactions = [...firstPage.items];
-
-        for (
-            let page = 2;
-            page <= firstPage.total_pages;
-            page += 1
-        ) {
-            const pageData = await fetchPage(page);
-            allTransactions.push(...pageData.items);
-        }
-
-        const rows = [
-            ["Data", "Descrição", "Categoria", "Tipo", "Valor (R$)"],
-            ...allTransactions.map((transaction) => [
-                formatTransactionDate(transaction.transaction_date),
-                transaction.description,
-                transaction.category,
-                transaction.type === "receita" ? "Receita" : "Despesa",
-                Number(transaction.amount).toFixed(2).replace(".", ","),
-            ]),
-        ];
-
-        const csv = "\uFEFF" + rows.map((row) =>
-            row.map((value, index) =>
-                csvCell(value, index >= 1 && index <= 3),
-            ).join(";"),
-        ).join("\r\n");
-
-        const blob = new Blob([csv], {
-            type: "text/csv;charset=utf-8;",
+        const response = await fetch(url, {
+            headers: {
+                Accept: "text/csv",
+            },
         });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível exportar as movimentações.",
+                ),
+            );
+        }
+
+        const blob = await response.blob();
+        const records = Number(
+            response.headers.get("X-Exported-Records") || 0,
+        );
 
         const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement("a");
 
-        const filename = `movimentacoes_${startDate || "inicio"}_${
+        link.href = objectUrl;
+        link.download = `movimentacoes_${startDate || "inicio"}_${
             endDate || "sem_limite"
         }.csv`;
 
-        link.href = objectUrl;
-        link.download = filename;
         document.body.append(link);
         link.click();
         link.remove();
@@ -1036,7 +987,7 @@ async function exportTransactionsCsv() {
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 
         transactionsMessage.textContent =
-            `CSV exportado com ${allTransactions.length} movimentação(ões).`;
+            `CSV exportado com ${records} movimentação(ões).`;
     } catch (error) {
         console.error("Erro ao exportar CSV:", error);
 

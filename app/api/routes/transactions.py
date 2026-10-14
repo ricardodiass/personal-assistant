@@ -1,4 +1,6 @@
+import csv
 from datetime import date
+from io import StringIO
 from decimal import Decimal
 from typing import Literal
 
@@ -134,6 +136,87 @@ def list_transactions(
         TransactionModel.transaction_date.desc(),
         TransactionModel.id.desc(),
     ).all()
+
+
+@router.get("/export.csv", response_class=Response)
+def export_transactions_csv(
+    tipo: Literal["receita", "despesa"] | None = None,
+    categoria: str | None = Query(default=None, min_length=1, max_length=50),
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
+    db: Session = Depends(get_db),
+):
+    if data_inicio and data_fim and data_inicio > data_fim:
+        raise HTTPException(
+            status_code=422,
+            detail="A data inicial não pode ser posterior à data final.",
+        )
+
+    query = db.query(TransactionModel)
+
+    if tipo is not None:
+        query = query.filter(TransactionModel.type == tipo)
+
+    if categoria is not None:
+        query = query.filter(TransactionModel.category == categoria)
+
+    if data_inicio is not None:
+        query = query.filter(
+            TransactionModel.transaction_date >= data_inicio
+        )
+
+    if data_fim is not None:
+        query = query.filter(
+            TransactionModel.transaction_date <= data_fim
+        )
+
+    transactions = query.order_by(
+        TransactionModel.transaction_date.desc(),
+        TransactionModel.id.desc(),
+    ).all()
+
+    def safe_text(value):
+        text = str(value or "")
+        if text.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + text
+        if text.startswith(("\\t", "\\r", "\\n")):
+            return "'" + text
+        return text
+
+    buffer = StringIO(newline="")
+    writer = csv.writer(
+        buffer,
+        delimiter=";",
+        lineterminator="\r\n",
+    )
+
+    writer.writerow([
+        "Data",
+        "Descrição",
+        "Categoria",
+        "Tipo",
+        "Valor (R$)",
+    ])
+
+    for transaction in transactions:
+        writer.writerow([
+            transaction.transaction_date.strftime("%d/%m/%Y"),
+            safe_text(transaction.description),
+            safe_text(transaction.category),
+            "Receita" if transaction.type == "receita" else "Despesa",
+            f"{transaction.amount:.2f}".replace(".", ","),
+        ])
+
+    content = "\ufeff" + buffer.getvalue()
+
+    return Response(
+        content=content,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="movimentacoes.csv"',
+            "X-Exported-Records": str(len(transactions)),
+        },
+    )
 
 
 @router.get("/paginated", response_model=TransactionPageResponse)
