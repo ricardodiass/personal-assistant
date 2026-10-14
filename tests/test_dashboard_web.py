@@ -120,17 +120,13 @@ def test_dashboard_includes_financial_insights():
     assert ".financial-insights-grid" in css_response.text
 
 
-def test_dashboard_includes_investment_recommendation_and_goals():
+def test_dashboard_includes_financial_goals_and_contributions():
     response = client.get("/dashboard")
 
     assert response.status_code == 200
+    assert 'id="investment-recommendation-panel"' not in response.text
 
     for element_id in [
-        "investment-recommendation-panel",
-        "investment-recommendation-title",
-        "investment-recommendation-amount",
-        "investment-recommendation-status",
-        "investment-recommendation-text",
         "financial-goals-panel",
         "goals-count",
         "goals-total-saved",
@@ -159,9 +155,11 @@ def test_dashboard_includes_investment_recommendation_and_goals():
     assert "submitFinancialContribution" in javascript
     assert "loadFinancialGoals" in javascript
     assert "loadGoalContributions" in javascript
+    assert "loadInvestmentRecommendation" not in javascript
 
     css_response = client.get("/static/css/dashboard.css")
     assert css_response.status_code == 200
     assert ".financial-goals-panel" in css_response.text
     assert ".financial-goal-card" in css_response.text
     assert ".goal-progress-track" in css_response.text
+    assert ".recommendation-result" not in css_response.text

@@ -28,25 +28,6 @@ const financialDiagnosis = document.getElementById(
     "financial-diagnosis",
 );
 
-const investmentRecommendationTitle = document.getElementById(
-    "investment-recommendation-title",
-);
-const investmentRecommendationAmount = document.getElementById(
-    "investment-recommendation-amount",
-);
-const investmentRecommendationStatus = document.getElementById(
-    "investment-recommendation-status",
-);
-const investmentRecommendationText = document.getElementById(
-    "investment-recommendation-text",
-);
-const reserveContributionAmount = document.getElementById(
-    "reserve-contribution-amount",
-);
-const emergencyReserveTarget = document.getElementById(
-    "emergency-reserve-target",
-);
-
 const financialGoalsList = document.getElementById("financial-goals-list");
 const financialGoalForm = document.getElementById("financial-goal-form");
 const goalNameInput = document.getElementById("goal-name");
@@ -1693,104 +1674,6 @@ async function deleteFinancialGoal(goalId, goalName) {
     }
 }
 
-async function loadInvestmentRecommendation(year, month) {
-    const params = new URLSearchParams({
-        year: String(year),
-        month: String(month),
-    });
-
-    try {
-        const response = await fetch(
-            `/financial-profile/recommendation?${params.toString()}`,
-            {
-                headers: { Accept: "application/json" },
-            },
-        );
-
-        if (!response.ok) {
-            throw new Error(
-                await readErrorMessage(
-                    response,
-                    "Não foi possível calcular a recomendação.",
-                ),
-            );
-        }
-
-        const data = await response.json();
-
-        const statusLabels = {
-            prioritize_debt: "Priorize as dívidas",
-            insufficient_history: "Histórico insuficiente",
-            build_reserve: "Priorize a reserva",
-            no_monthly_surplus: "Sem sobra no período",
-            no_sustainable_surplus: "Sobra não sustentável",
-            potential_investment: "Investimento potencial",
-            no_available_margin: "Sem margem disponível",
-        };
-
-        const isReserveRecommendation = data.status === "build_reserve";
-        const isInvestmentRecommendation =
-            data.status === "potential_investment";
-
-        if (isReserveRecommendation) {
-            investmentRecommendationTitle.textContent =
-                "Aporte potencial para reserva";
-            investmentRecommendationAmount.textContent = formatCurrency(
-                data.aporte_sugerido_para_reserva,
-            );
-        } else if (isInvestmentRecommendation) {
-            investmentRecommendationTitle.textContent =
-                "Investimento potencial";
-            investmentRecommendationAmount.textContent = formatCurrency(
-                data.investimento_sugerido,
-            );
-        } else if (data.status === "insufficient_history") {
-            investmentRecommendationTitle.textContent =
-                "Estimativa de aporte";
-            investmentRecommendationAmount.textContent = "—";
-        } else {
-            investmentRecommendationTitle.textContent =
-                "Estimativa de aporte";
-            investmentRecommendationAmount.textContent = formatCurrency(0);
-        }
-
-        investmentRecommendationStatus.textContent =
-            statusLabels[data.status] || "Análise financeira";
-        investmentRecommendationStatus.className =
-            "recommendation-status";
-
-        if (data.status === "potential_investment") {
-            investmentRecommendationStatus.classList.add("positive");
-        } else if (
-            data.status === "prioritize_debt"
-            || data.status === "no_monthly_surplus"
-        ) {
-            investmentRecommendationStatus.classList.add("negative");
-        } else {
-            investmentRecommendationStatus.classList.add("warning");
-        }
-
-        investmentRecommendationText.textContent = data.recomendacao;
-        reserveContributionAmount.textContent = formatCurrency(
-            data.aporte_sugerido_para_reserva,
-        );
-
-        emergencyReserveTarget.textContent = data.meta_reserva === null
-            ? "Aguardando histórico"
-            : formatCurrency(data.meta_reserva);
-    } catch (error) {
-        console.error("Erro ao calcular recomendação financeira:", error);
-
-        investmentRecommendationTitle.textContent = "Estimativa indisponível";
-        investmentRecommendationAmount.textContent = "—";
-        investmentRecommendationStatus.textContent = "Não foi possível analisar";
-        investmentRecommendationText.textContent =
-            "Confira a conexão com a API e atualize o painel para tentar novamente.";
-        reserveContributionAmount.textContent = "—";
-        emergencyReserveTarget.textContent = "—";
-    }
-}
-
 async function loadDashboard() {
     const month = Number(monthInput.value);
     const year = Number(yearInput.value);
@@ -1844,7 +1727,6 @@ async function loadDashboard() {
         await Promise.all([
             loadTransactions(year, month),
             loadMonthlyHistory(year, month),
-            loadInvestmentRecommendation(year, month),
         ]);
     } catch (error) {
         console.error("Erro ao carregar o painel financeiro:", error);
