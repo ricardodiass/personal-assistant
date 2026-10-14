@@ -93,3 +93,28 @@ def test_dashboard_javascript_uses_paginated_transactions_api():
     assert "transactionsNextButton" in javascript
     assert "transactionStartDateFilter" in javascript
     assert "transactionEndDateFilter" in javascript
+
+
+def test_dashboard_includes_financial_insights():
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+
+    for element_id in [
+        "financial-insights",
+        "financial-income-usage",
+        "financial-income-usage-detail",
+        "financial-monthly-margin",
+        "financial-monthly-margin-detail",
+        "financial-diagnosis-status",
+        "financial-diagnosis",
+    ]:
+        assert f'id="{element_id}"' in response.text
+
+    javascript_response = client.get("/static/js/dashboard.js")
+    assert javascript_response.status_code == 200
+    assert "renderFinancialInsights" in javascript_response.text
+
+    css_response = client.get("/static/css/dashboard.css")
+    assert css_response.status_code == 200
+    assert ".financial-insights-grid" in css_response.text

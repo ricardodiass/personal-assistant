@@ -1247,3 +1247,112 @@ h2 {
         flex: 1;
     }
 }
+
+/* Inteligência Financeira */
+.financial-insights-panel {
+    margin-bottom: 22px;
+}
+
+.insights-subtitle {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.financial-insights-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.insight-card {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.insight-label {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.insight-value {
+    margin: 14px 0 8px;
+    font-size: clamp(22px, 2.2vw, 29px);
+    font-weight: 750;
+    letter-spacing: -0.7px;
+    overflow-wrap: anywhere;
+}
+
+.insight-value.positive {
+    color: var(--green);
+}
+
+.insight-value.negative {
+    color: var(--red);
+}
+
+.insight-description {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+.insight-status {
+    display: inline-block;
+    margin: 14px 0 10px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.insight-status.positive {
+    background: var(--green-light);
+    color: var(--green);
+}
+
+.insight-status.warning {
+    background: #fff4df;
+    color: #8a5a00;
+}
+
+.insight-status.negative {
+    background: var(--red-light);
+    color: var(--red);
+}
+
+.insight-status.neutral {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.insights-disclaimer {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+    .financial-insights-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .insight-card {
+        padding: 18px;
+    }
+
+    .insight-value {
+        margin-top: 10px;
+    }
+}

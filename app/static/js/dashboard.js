@@ -8,6 +8,25 @@ const messageElement = document.getElementById("dashboard-message");
 const incomeElement = document.getElementById("total-income");
 const expensesElement = document.getElementById("total-expenses");
 const balanceElement = document.getElementById("monthly-balance");
+
+const financialIncomeUsage = document.getElementById(
+    "financial-income-usage",
+);
+const financialIncomeUsageDetail = document.getElementById(
+    "financial-income-usage-detail",
+);
+const financialMonthlyMargin = document.getElementById(
+    "financial-monthly-margin",
+);
+const financialMonthlyMarginDetail = document.getElementById(
+    "financial-monthly-margin-detail",
+);
+const financialDiagnosisStatus = document.getElementById(
+    "financial-diagnosis-status",
+);
+const financialDiagnosis = document.getElementById(
+    "financial-diagnosis",
+);
 const categoriesElement = document.getElementById("categories-list");
 const budgetsElement = document.getElementById("budgets-list");
 const categoryChartElement = document.getElementById("category-chart");
@@ -85,6 +104,78 @@ function formatPercentage(value) {
     return `${numberFormatter.format(
         Number.isFinite(amount) ? amount : 0,
     )}%`;
+}
+
+function renderFinancialInsights(income, expenses, balance) {
+    financialIncomeUsage.className = "insight-value";
+    financialMonthlyMargin.className = "insight-value";
+
+    if (income <= 0) {
+        financialIncomeUsage.textContent = "—";
+        financialIncomeUsageDetail.textContent = expenses > 0
+            ? "Há despesas, mas nenhuma receita registrada neste período."
+            : "Cadastre receitas para calcular o percentual.";
+
+        financialMonthlyMargin.textContent = formatCurrency(balance);
+        financialMonthlyMarginDetail.textContent = balance < 0
+            ? "As despesas registradas superam as receitas."
+            : "Ainda não há receitas suficientes para avaliar sua margem.";
+
+        financialDiagnosisStatus.className = "insight-status neutral";
+        financialDiagnosisStatus.textContent = "Dados insuficientes";
+        financialDiagnosis.textContent = expenses > 0
+            ? "Confira se todas as receitas foram cadastradas antes de "
+                + "avaliar sua capacidade financeira."
+            : "Registre suas receitas e despesas para receber uma análise "
+                + "do período.";
+
+        return;
+    }
+
+    const incomeUsage = (expenses / income) * 100;
+
+    financialIncomeUsage.textContent = formatPercentage(incomeUsage);
+    financialIncomeUsageDetail.textContent = expenses > income
+        ? "As despesas ultrapassam as receitas registradas."
+        : "Percentual da renda registrada consumido pelas despesas.";
+
+    financialMonthlyMargin.textContent = formatCurrency(balance);
+    financialMonthlyMargin.classList.add(
+        balance < 0 ? "negative" : "positive",
+    );
+
+    financialMonthlyMarginDetail.textContent = balance < 0
+        ? "Você registrou mais despesas do que receitas neste período."
+        : "Diferença entre as receitas e despesas registradas.";
+
+    if (balance < 0) {
+        financialDiagnosisStatus.className = "insight-status negative";
+        financialDiagnosisStatus.textContent = "Saldo negativo";
+        financialDiagnosis.textContent =
+            "As despesas superaram as receitas. Priorize revisar os gastos "
+            + "e os compromissos antes de considerar novos investimentos.";
+    } else if (incomeUsage >= 80) {
+        financialDiagnosisStatus.className = "insight-status warning";
+        financialDiagnosisStatus.textContent = "Margem apertada";
+        financialDiagnosis.textContent =
+            "As despesas consomem grande parte da renda registrada. "
+            + "Revise gastos e contas futuras antes de separar dinheiro "
+            + "para investir.";
+    } else if (incomeUsage >= 50) {
+        financialDiagnosisStatus.className = "insight-status warning";
+        financialDiagnosisStatus.textContent = "Acompanhe os gastos";
+        financialDiagnosis.textContent =
+            "Uma parcela significativa da renda está comprometida. "
+            + "Acompanhe as categorias de despesas e mantenha uma margem "
+            + "para imprevistos.";
+    } else {
+        financialDiagnosisStatus.className = "insight-status positive";
+        financialDiagnosisStatus.textContent = "Fluxo positivo";
+        financialDiagnosis.textContent =
+            "As receitas cobrem as despesas registradas. Antes de definir "
+            + "um valor para investir, considere dívidas, contas futuras "
+            + "e sua reserva de emergência.";
+    }
 }
 
 function createElement(tag, className, text) {
@@ -693,6 +784,8 @@ function renderDashboard(data) {
     balanceElement.style.color = balance < 0
         ? "var(--red)"
         : "var(--green)";
+
+    renderFinancialInsights(income, expenses, balance);
 
     renderCategories(data.gastos_por_categoria || [], expenses);
     renderCategoryChart(data.gastos_por_categoria || [], expenses);
