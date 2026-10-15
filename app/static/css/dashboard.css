@@ -1650,3 +1650,29 @@ h2 {
         transition: none;
     }
 }
+
+/* Ações para editar e excluir aportes */
+.financial-contribution-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.financial-contribution-actions .button-secondary,
+.financial-contribution-actions .goal-delete-button {
+    min-height: 34px;
+    padding: 7px 10px;
+}
+
+@media (max-width: 760px) {
+    .financial-contribution-actions {
+        width: 100%;
+    }
+
+    .financial-goal-actions button,
+    .financial-contribution-actions button {
+        flex: 1 1 auto;
+    }
+}

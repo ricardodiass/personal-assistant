@@ -36,6 +36,17 @@ class FinancialGoalCreate(BaseModel):
     target_date: date | None = None
 
 
+class FinancialGoalUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    goal_type: GoalType = "outro"
+    target_amount: Decimal = Field(
+        gt=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+    target_date: date | None = None
+
+
 class FinancialContributionCreate(BaseModel):
     amount: Decimal = Field(
         gt=0,
@@ -43,6 +54,16 @@ class FinancialContributionCreate(BaseModel):
         decimal_places=2,
     )
     contribution_date: date = Field(default_factory=date.today)
+    notes: str | None = Field(default=None, max_length=200)
+
+
+class FinancialContributionUpdate(BaseModel):
+    amount: Decimal = Field(
+        gt=0,
+        max_digits=12,
+        decimal_places=2,
+    )
+    contribution_date: date
     notes: str | None = Field(default=None, max_length=200)
 
 
@@ -142,6 +163,26 @@ def get_financial_goal(
     return serialize_goal(db, goal)
 
 
+@router.put("/{goal_id}", response_model=FinancialGoalResponse)
+def update_financial_goal(
+    goal_id: str,
+    data: FinancialGoalUpdate,
+    db: Session = Depends(get_db),
+):
+    goal = db.get(FinancialGoalModel, goal_id)
+
+    if goal is None:
+        raise HTTPException(status_code=404, detail="Meta não encontrada.")
+
+    for field, value in data.model_dump().items():
+        setattr(goal, field, value)
+
+    db.commit()
+    db.refresh(goal)
+
+    return serialize_goal(db, goal)
+
+
 @router.delete("/{goal_id}", status_code=204)
 def delete_financial_goal(
     goal_id: str,
@@ -181,6 +222,47 @@ def create_financial_contribution(
     db.refresh(contribution)
 
     return contribution
+
+
+@router.put(
+    "/contributions/{contribution_id}",
+    response_model=FinancialContributionResponse,
+)
+def update_financial_contribution(
+    contribution_id: str,
+    data: FinancialContributionUpdate,
+    db: Session = Depends(get_db),
+):
+    contribution = db.get(FinancialContributionModel, contribution_id)
+
+    if contribution is None:
+        raise HTTPException(status_code=404, detail="Aporte não encontrado.")
+
+    for field, value in data.model_dump().items():
+        setattr(contribution, field, value)
+
+    db.commit()
+    db.refresh(contribution)
+
+    return contribution
+
+
+@router.delete(
+    "/contributions/{contribution_id}",
+    status_code=204,
+)
+def delete_financial_contribution(
+    contribution_id: str,
+    db: Session = Depends(get_db),
+):
+    contribution = db.get(FinancialContributionModel, contribution_id)
+
+    if contribution is None:
+        raise HTTPException(status_code=404, detail="Aporte não encontrado.")
+
+    db.delete(contribution)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get(

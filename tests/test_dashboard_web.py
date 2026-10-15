@@ -163,3 +163,25 @@ def test_dashboard_includes_financial_goals_and_contributions():
     assert ".financial-goal-card" in css_response.text
     assert ".goal-progress-track" in css_response.text
     assert ".recommendation-result" not in css_response.text
+
+
+def test_dashboard_javascript_supports_editing_goals_and_contributions():
+    response = client.get("/static/js/dashboard.js")
+
+    assert response.status_code == 200
+    javascript = response.text
+
+    for expected in [
+        "Editar meta",
+        "Editar aporte",
+        "Excluir aporte",
+        "startGoalEditing",
+        "cancelGoalEditing",
+        "startContributionEditing",
+        "cancelContributionEditing",
+        "deleteFinancialContribution",
+        'method: isEditing ? "PUT" : "POST"',
+        'method: "DELETE"',
+        "Aporte corrigido; progresso recalculado.",
+    ]:
+        assert expected in javascript
