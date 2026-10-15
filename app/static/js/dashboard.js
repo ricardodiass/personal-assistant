@@ -774,8 +774,19 @@ function renderTrendChart(history) {
         );
     });
 
-    // Uma linha e seus pontos para cada indicador financeiro.
-    for (const itemSeries of series) {
+    // Desenha primeiro o saldo e deixa despesas por último,
+    // para que a linha vermelha não fique escondida pela linha do saldo.
+    const drawingOrder = [...series].sort((left, right) => {
+        const priority = {
+            balance: 0,
+            income: 1,
+            expense: 2,
+        };
+
+        return priority[left.className] - priority[right.className];
+    });
+
+    for (const itemSeries of drawingOrder) {
         const points = history.map((item, index) => ({
             x: x(index),
             y: y(Number(item[itemSeries.key] || 0)),

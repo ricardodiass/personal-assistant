@@ -1205,6 +1205,7 @@ h2 {
 
 .chart-series-line.expense {
     stroke: var(--red);
+    stroke-width: 3;
 }
 
 .chart-series-line.balance {
