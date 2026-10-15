@@ -2324,7 +2324,63 @@ async function deleteFinancialContribution(contributionId, amount) {
     }
 }
 
+function initializeSectionNavigation() {
+    const links = Array.from(
+        document.querySelectorAll(".navigation .nav-item[href^='#']"),
+    );
+
+    const sectionLinks = links
+        .map((link) => ({
+            link,
+            target: document.querySelector(link.getAttribute("href")),
+        }))
+        .filter(({ link, target }) => (
+            target && link.getAttribute("href") !== "#overview"
+        ));
+
+    function activateLink(activeLink) {
+        links.forEach((link) => {
+            const isActive = link === activeLink;
+            link.classList.toggle("active", isActive);
+
+            if (isActive) {
+                link.setAttribute("aria-current", "location");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+        });
+    }
+
+    function updateActiveLink() {
+        const threshold = 160;
+        let current = null;
+
+        for (const item of sectionLinks) {
+            if (item.target.getBoundingClientRect().top <= threshold) {
+                current = item.link;
+            }
+        }
+
+        activateLink(current || links.find(
+            (link) => link.getAttribute("href") === "#overview",
+        ));
+    }
+
+    links.forEach((link) => {
+        if (link.getAttribute("href").startsWith("#")) {
+            link.addEventListener("click", () => activateLink(link));
+        }
+    });
+
+    window.addEventListener("scroll", updateActiveLink, { passive: true });
+    window.addEventListener("resize", updateActiveLink);
+
+    updateActiveLink();
+}
+
 function initializeDashboard() {
+    initializeSectionNavigation();
+
     const now = new Date();
 
     monthInput.value = String(now.getMonth() + 1);
