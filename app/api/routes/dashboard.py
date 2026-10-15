@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.routes.budgets import calculate_budget_status
 from app.core.database import get_db
-from app.models import BudgetModel, TransactionModel
+from app.models import BudgetModel, FinancialContributionModel, TransactionModel
 
 
 router = APIRouter(
@@ -46,6 +46,7 @@ class MonthlyDashboardResponse(BaseModel):
     month: int
     total_receitas: Decimal
     total_despesas: Decimal
+    total_aportes: Decimal
     saldo: Decimal
     gastos_por_categoria: list[CategorySummary]
     orcamentos: list[DashboardBudget]
@@ -86,6 +87,16 @@ def monthly_dashboard(
             total_receitas = total or Decimal("0.00")
         elif transaction_type == "despesa":
             total_despesas = total or Decimal("0.00")
+
+    total_aportes = (
+        db.query(func.sum(FinancialContributionModel.amount))
+        .filter(
+            FinancialContributionModel.contribution_date >= start_date,
+            FinancialContributionModel.contribution_date < end_date,
+        )
+        .scalar()
+        or Decimal("0.00")
+    )
 
     # Gastos agrupados por categoria.
     category_rows = (
@@ -162,7 +173,8 @@ def monthly_dashboard(
         "month": month,
         "total_receitas": total_receitas,
         "total_despesas": total_despesas,
-        "saldo": total_receitas - total_despesas,
+        "total_aportes": total_aportes,
+        "saldo": total_receitas - total_despesas - total_aportes,
         "gastos_por_categoria": gastos_por_categoria,
         "orcamentos": orcamentos,
     }
@@ -174,6 +186,7 @@ class MonthlyTrendItem(BaseModel):
     label: str
     total_receitas: Decimal
     total_despesas: Decimal
+    total_aportes: Decimal
     saldo: Decimal
 
 
@@ -214,6 +227,7 @@ def monthly_history(
             "label": f"{month_names[item_month - 1]}/{str(item_year)[-2:]}",
             "total_receitas": Decimal("0.00"),
             "total_despesas": Decimal("0.00"),
+            "total_aportes": Decimal("0.00"),
         }
 
     # Busca somente as movimentações do intervalo solicitado.
@@ -240,11 +254,31 @@ def monthly_history(
         elif transaction_type == "despesa":
             month_data["total_despesas"] += amount
 
+    contributions = (
+        db.query(
+            FinancialContributionModel.contribution_date,
+            FinancialContributionModel.amount,
+        )
+        .filter(
+            FinancialContributionModel.contribution_date >= start_date,
+            FinancialContributionModel.contribution_date < end_date,
+        )
+        .all()
+    )
+
+    for contribution_date, amount in contributions:
+        month_data = totals_by_month[
+            (contribution_date.year, contribution_date.month)
+        ]
+        month_data["total_aportes"] += amount
+
     result = []
 
     for item in totals_by_month.values():
         item["saldo"] = (
-            item["total_receitas"] - item["total_despesas"]
+            item["total_receitas"]
+            - item["total_despesas"]
+            - item["total_aportes"]
         )
         result.append(item)
 

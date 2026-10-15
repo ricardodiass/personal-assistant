@@ -108,26 +108,36 @@ a {
 .navigation {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    margin-top: 55px;
+    gap: 3px;
+    margin-top: 34px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #374151 transparent;
 }
 
 .nav-label {
-    margin: 0 10px 13px;
-    color: #788397;
-    font-size: 10px;
+    margin: 15px 10px 4px;
+    color: #8792a6;
+    font-size: 9px;
     font-weight: 700;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.2px;
+    line-height: 1.4;
+}
+
+.navigation > .nav-label:first-child {
+    margin-top: 0;
 }
 
 .nav-item {
     display: flex;
-    min-height: 45px;
+    min-height: 41px;
     align-items: center;
-    gap: 12px;
-    padding: 0 13px;
-    border-radius: 10px;
+    gap: 10px;
+    padding: 0 11px;
+    border-radius: 8px;
     color: var(--sidebar-muted);
+    font-size: 12px;
+    line-height: 1.4;
     transition: background .2s ease, color .2s ease;
 }
 
@@ -145,6 +155,7 @@ a {
 
 .nav-item.active {
     box-shadow: inset 3px 0 var(--primary);
+    font-weight: 600;
 }
 
 .sidebar-footer {
@@ -303,7 +314,7 @@ a:focus-visible {
 
 .metrics-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 18px;
     margin-bottom: 22px;
 }
@@ -762,6 +773,44 @@ h2 {
     cursor: wait;
     opacity: .65;
 }
+
+/* Separação visual entre o cadastro e a lista de recorrências. */
+.recurring-list-header {
+    margin-top: 34px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+}
+
+.recurring-list-header .eyebrow {
+    margin-bottom: 7px;
+}
+
+.recurring-list-header h3 {
+    margin: 0;
+}
+
+/* Ações de importação e exportação organizadas em um grupo próprio. */
+.transaction-export-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 16px 0 18px;
+}
+
+.transaction-export-actions .button-secondary {
+    min-height: 40px;
+    padding: 10px 15px;
+}
+
+.transaction-export-actions .export-description {
+    flex: 1 1 100%;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
 
 .form-feedback {
     min-width: 0;

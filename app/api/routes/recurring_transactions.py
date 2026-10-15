@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
@@ -230,6 +230,37 @@ def update_recurring_transaction(
     db.refresh(recurrence)
 
     return recurrence
+
+
+@router.delete("/{recurrence_id}", status_code=204)
+def delete_recurring_transaction(
+    recurrence_id: str,
+    db: Session = Depends(get_db),
+):
+    recurrence = db.get(RecurringTransactionModel, recurrence_id)
+
+    if recurrence is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Movimentação recorrente não encontrada.",
+        )
+
+    # Mantém os lançamentos históricos e remove apenas o vínculo
+    # com a programação que será excluída.
+    db.query(TransactionModel).filter(
+        TransactionModel.recurring_transaction_id == recurrence_id
+    ).update(
+        {
+            "recurring_transaction_id": None,
+            "recurrence_date": None,
+        },
+        synchronize_session=False,
+    )
+
+    db.delete(recurrence)
+    db.commit()
+
+    return Response(status_code=204)
 
 
 @router.post(

@@ -31,22 +31,31 @@
             </a>
 
             <nav class="navigation" aria-label="Navegação principal">
-                <span class="nav-label">MENU PRINCIPAL</span>
+                <span class="nav-label">PAINEL</span>
 
                 <a href="#overview" class="nav-item active">
                     <span aria-hidden="true">▦</span>
                     Visão geral
                 </a>
 
+                <a href="#summary" class="nav-item">
+                    <span aria-hidden="true">＝</span>
+                    Resumo mensal
+                </a>
+
+                <span class="nav-label">MOVIMENTAÇÕES</span>
+
                 <a href="#new-transaction" class="nav-item">
                     <span aria-hidden="true">＋</span>
                     Nova movimentação
                 </a>
 
-                <a href="#summary" class="nav-item">
-                    <span aria-hidden="true">＝</span>
-                    Resumo mensal
+                <a href="#recurring-transactions-panel" class="nav-item">
+                    <span aria-hidden="true">⟳</span>
+                    Movimentações recorrentes
                 </a>
+
+                <span class="nav-label">INTELIGÊNCIA E PLANEJAMENTO</span>
 
                 <a href="#financial-insights" class="nav-item">
                     <span aria-hidden="true">✧</span>
@@ -58,6 +67,8 @@
                     Metas financeiras
                 </a>
 
+                <span class="nav-label">ANÁLISES</span>
+
                 <a href="#category-chart-panel" class="nav-item">
                     <span aria-hidden="true">◔</span>
                     Gastos por categoria
@@ -67,6 +78,8 @@
                     <span aria-hidden="true">↗</span>
                     Evolução mensal
                 </a>
+
+                <span class="nav-label">ORGANIZAÇÃO</span>
 
                 <a href="#transactions" class="nav-item">
                     <span aria-hidden="true">↕</span>
@@ -82,6 +95,8 @@
                     <span aria-hidden="true">◎</span>
                     Orçamentos
                 </a>
+
+                <span class="nav-label">SISTEMA</span>
 
                 <a href="/docs" class="nav-item">
                     <span aria-hidden="true">⌘</span>
@@ -153,6 +168,71 @@
             >
                 Preparando seu painel financeiro...
             </div>
+
+            <section
+                class="metrics-grid"
+                id="summary"
+                aria-label="Resumo financeiro"
+            >
+                <article class="metric-card">
+                    <div class="metric-heading">
+                        <span>Receitas do mês</span>
+                        <span
+                            class="metric-icon income-icon"
+                            aria-hidden="true"
+                        >↗</span>
+                    </div>
+
+                    <p id="total-income" class="metric-value">R$ 0,00</p>
+
+                    <p class="metric-description">
+                        Total de entradas registradas
+                    </p>
+                </article>
+
+                <article class="metric-card">
+                    <div class="metric-heading">
+                        <span>Despesas do mês</span>
+                        <span
+                            class="metric-icon expense-icon"
+                            aria-hidden="true"
+                        >↘</span>
+                    </div>
+
+                    <p id="total-expenses" class="metric-value">R$ 0,00</p>
+
+                    <p class="metric-description">
+                        Total de saídas registradas
+                    </p>
+                </article>
+
+                <article class="metric-card contribution-card">
+                    <div class="metric-heading">
+                        <span>Aportes do mês</span>
+                        <span class="metric-icon" aria-hidden="true">◎</span>
+                    </div>
+                    <p id="total-contributions" class="metric-value">R$ 0,00</p>
+                    <p class="metric-description">
+                        Valores destinados às metas financeiras
+                    </p>
+                </article>
+
+                <article class="metric-card balance-card">
+                    <div class="metric-heading">
+                        <span>Saldo do mês</span>
+                        <span
+                            class="metric-icon balance-icon"
+                            aria-hidden="true"
+                        >＝</span>
+                    </div>
+
+                    <p id="monthly-balance" class="metric-value">R$ 0,00</p>
+
+                    <p class="metric-description">
+                        Receitas menos despesas e aportes
+                    </p>
+                </article>
+            </section>
 
             <section
                 class="panel transaction-form-panel"
@@ -258,58 +338,159 @@
             </section>
 
             <section
-                class="metrics-grid"
-                id="summary"
-                aria-label="Resumo financeiro"
+                class="panel recurring-transactions-panel"
+                id="recurring-transactions-panel"
             >
-                <article class="metric-card">
-                    <div class="metric-heading">
-                        <span>Receitas do mês</span>
-                        <span
-                            class="metric-icon income-icon"
-                            aria-hidden="true"
-                        >↗</span>
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">AUTOMAÇÃO FINANCEIRA</p>
+                        <h2>Movimentações recorrentes</h2>
+                        <p class="subtitle">
+                            Cadastre receitas e despesas para repetir
+                            automaticamente na frequência escolhida.
+                        </p>
+                    </div>
+                    <span class="panel-symbol" aria-hidden="true">⟳</span>
+                </div>
+
+                <form id="recurring-transaction-form">
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="recurring-type">Tipo</label>
+                            <select id="recurring-type" name="type" required>
+                                <option value="despesa">Despesa</option>
+                                <option value="receita">Receita</option>
+                            </select>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="recurring-amount">Valor (R$)</label>
+                            <input
+                                id="recurring-amount"
+                                name="amount"
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                placeholder="0,00"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="recurring-description">Descrição</label>
+                            <input
+                                id="recurring-description"
+                                name="description"
+                                type="text"
+                                maxlength="200"
+                                placeholder="Ex.: Mensalidade da academia"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="recurring-category">Categoria</label>
+                            <input
+                                id="recurring-category"
+                                name="category"
+                                type="text"
+                                maxlength="50"
+                                placeholder="Ex.: Saúde"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="recurring-frequency">Frequência</label>
+                            <select
+                                id="recurring-frequency"
+                                name="frequency"
+                                required
+                            >
+                                <option value="mensal">Mensal</option>
+                                <option value="semanal">Semanal</option>
+                                <option value="diaria">Diária</option>
+                                <option value="anual">Anual</option>
+                            </select>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="recurring-start-date">Data inicial</label>
+                            <input
+                                id="recurring-start-date"
+                                name="start_date"
+                                type="date"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="recurring-end-date">
+                                Data final (opcional)
+                            </label>
+                            <input
+                                id="recurring-end-date"
+                                name="end_date"
+                                type="date"
+                            >
+                        </div>
                     </div>
 
-                    <p id="total-income" class="metric-value">R$ 0,00</p>
+                    <div class="form-actions">
+                        <button
+                            id="save-recurring-transaction-button"
+                            class="button-primary"
+                            type="submit"
+                        >
+                            Cadastrar recorrência
+                        </button>
 
-                    <p class="metric-description">
-                        Total de entradas registradas
-                    </p>
-                </article>
+                        <button
+                            id="cancel-recurring-edit-button"
+                            class="button-secondary"
+                            type="button"
+                        >
+                            Cancelar edição
+                        </button>
 
-                <article class="metric-card">
-                    <div class="metric-heading">
-                        <span>Despesas do mês</span>
-                        <span
-                            class="metric-icon expense-icon"
-                            aria-hidden="true"
-                        >↘</span>
+                        <p
+                            id="recurring-transaction-form-message"
+                            class="form-feedback"
+                            role="status"
+                            aria-live="polite"
+                        ></p>
                     </div>
+                </form>
 
-                    <p id="total-expenses" class="metric-value">R$ 0,00</p>
-
-                    <p class="metric-description">
-                        Total de saídas registradas
-                    </p>
-                </article>
-
-                <article class="metric-card balance-card">
-                    <div class="metric-heading">
-                        <span>Saldo do mês</span>
-                        <span
-                            class="metric-icon balance-icon"
-                            aria-hidden="true"
-                        >＝</span>
+                <div class="panel-header recurring-list-header">
+                    <div>
+                        <p class="eyebrow">GERENCIAMENTO</p>
+                        <h3>Recorrências cadastradas</h3>
                     </div>
+                    <button
+                        id="refresh-recurring-transactions-button"
+                        class="button-secondary"
+                        type="button"
+                    >
+                        Atualizar lista
+                    </button>
+                </div>
 
-                    <p id="monthly-balance" class="metric-value">R$ 0,00</p>
+                <div
+                    id="recurring-transactions-message"
+                    class="message"
+                    role="status"
+                    aria-live="polite"
+                ></div>
 
-                    <p class="metric-description">
-                        Receitas menos despesas
+                <div id="recurring-transactions-list">
+                    <p class="empty-state">
+                        Carregando movimentações recorrentes...
                     </p>
-                </article>
+                </div>
             </section>
+
+
 
             <section
                 class="panel financial-insights-panel"
@@ -728,7 +909,7 @@
                 <div class="transaction-export-actions">
                     <button
                         id="import-transactions-button"
-                        class="button-primary"
+                        class="button-secondary"
                         type="button"
                     >
                         Importar CSV
@@ -736,7 +917,7 @@
 
                     <button
                         id="export-transactions-button"
-                        class="button-primary"
+                        class="button-secondary"
                         type="button"
                     >
                         Exportar CSV

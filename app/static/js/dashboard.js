@@ -7,6 +7,7 @@ const messageElement = document.getElementById("dashboard-message");
 
 const incomeElement = document.getElementById("total-income");
 const expensesElement = document.getElementById("total-expenses");
+const contributionsElement = document.getElementById("total-contributions");
 const balanceElement = document.getElementById("monthly-balance");
 
 const financialIncomeUsage = document.getElementById(
@@ -115,6 +116,37 @@ const importTransactionsFile = document.getElementById(
     "import-transactions-file",
 );
 
+const recurringTransactionForm = document.getElementById(
+    "recurring-transaction-form",
+);
+const recurringTypeInput = document.getElementById("recurring-type");
+const recurringAmountInput = document.getElementById("recurring-amount");
+const recurringDescriptionInput = document.getElementById(
+    "recurring-description",
+);
+const recurringCategoryInput = document.getElementById("recurring-category");
+const recurringFrequencyInput = document.getElementById("recurring-frequency");
+const recurringStartDateInput = document.getElementById("recurring-start-date");
+const recurringEndDateInput = document.getElementById("recurring-end-date");
+const saveRecurringTransactionButton = document.getElementById(
+    "save-recurring-transaction-button",
+);
+const cancelRecurringEditingButton = document.getElementById(
+    "cancel-recurring-edit-button",
+);
+const recurringTransactionFormMessage = document.getElementById(
+    "recurring-transaction-form-message",
+);
+const recurringTransactionsList = document.getElementById(
+    "recurring-transactions-list",
+);
+const recurringTransactionsMessage = document.getElementById(
+    "recurring-transactions-message",
+);
+const refreshRecurringTransactionsButton = document.getElementById(
+    "refresh-recurring-transactions-button",
+);
+
 let currentTransactions = [];
 let currentPage = 1;
 let currentPageSize = 10;
@@ -122,6 +154,9 @@ let currentTotalPages = 1;
 
 let editingGoalId = null;
 let editingContributionId = null;
+
+let currentRecurringTransactions = [];
+let editingRecurringTransactionId = null;
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -828,10 +863,12 @@ async function loadMonthlyHistory(year, month) {
 function renderDashboard(data) {
     const income = Number(data.total_receitas || 0);
     const expenses = Number(data.total_despesas || 0);
+    const contributions = Number(data.total_aportes || 0);
     const balance = Number(data.saldo || 0);
 
     incomeElement.textContent = formatCurrency(income);
     expensesElement.textContent = formatCurrency(expenses);
+    contributionsElement.textContent = formatCurrency(contributions);
     balanceElement.textContent = formatCurrency(balance);
 
     balanceElement.style.color = balance < 0
@@ -1746,7 +1783,18 @@ async function submitFinancialContribution(event) {
         }
 
         cancelContributionEditing();
-        await loadFinancialGoals();
+
+        const [contributionYear, contributionMonth] =
+            payload.contribution_date.split("-").map(Number);
+
+        yearInput.value = String(contributionYear);
+        monthInput.value = String(contributionMonth);
+
+        await Promise.all([
+            loadFinancialGoals(),
+            loadDashboard(),
+        ]);
+
         showContributionMessage(
             isEditing
                 ? "Aporte corrigido; progresso recalculado."
@@ -2378,6 +2426,514 @@ function initializeSectionNavigation() {
     updateActiveLink();
 }
 
+
+const RECURRING_FREQUENCY_LABELS = {
+    diaria: "Diária",
+    semanal: "Semanal",
+    mensal: "Mensal",
+    anual: "Anual",
+};
+
+function showRecurringFormMessage(text, type = "") {
+    recurringTransactionFormMessage.textContent = text;
+    recurringTransactionFormMessage.className = "form-feedback";
+
+    if (type) {
+        recurringTransactionFormMessage.classList.add(type);
+    }
+}
+
+function showRecurringTransactionsMessage(text, type = "") {
+    recurringTransactionsMessage.textContent = text;
+    recurringTransactionsMessage.className = "message visible";
+
+    if (type) {
+        recurringTransactionsMessage.classList.add(type);
+    }
+}
+
+function renderRecurringTransactions(recurrences) {
+    recurringTransactionsList.replaceChildren();
+
+    if (!recurrences.length) {
+        recurringTransactionsList.append(
+            createElement(
+                "p",
+                "empty-state",
+                "Nenhuma movimentação recorrente cadastrada.",
+            ),
+        );
+        return;
+    }
+
+    for (const recurrence of recurrences) {
+        const row = createElement("article", "budget-row");
+        const heading = createElement("div", "budget-heading");
+        const details = createElement("div", "");
+        const statusClass = recurrence.active ? "normal" : "alerta";
+
+        details.append(
+            createElement("div", "budget-name", recurrence.description),
+            createElement(
+                "span",
+                `budget-status ${statusClass}`,
+                recurrence.active ? "Ativa" : "Inativa",
+            ),
+        );
+
+        heading.append(
+            details,
+            createElement("div", "budget-total", formatCurrency(recurrence.amount)),
+        );
+
+        const meta = createElement("div", "budget-meta");
+        const typeLabel = recurrence.type === "receita" ? "Receita" : "Despesa";
+        const frequencyLabel =
+            RECURRING_FREQUENCY_LABELS[recurrence.frequency]
+            || recurrence.frequency;
+
+        meta.append(
+            createElement(
+                "span",
+                "",
+                `${typeLabel} · ${recurrence.category} · ${frequencyLabel}`,
+            ),
+            createElement(
+                "span",
+                "",
+                `Próxima execução: ${formatTransactionDate(recurrence.next_run_date)}`,
+            ),
+            createElement(
+                "span",
+                "",
+                recurrence.end_date
+                    ? `Data final: ${formatTransactionDate(recurrence.end_date)}`
+                    : "Sem data final definida",
+            ),
+        );
+
+        const actions = createElement("div", "form-actions");
+
+        const editButton = createElement(
+            "button",
+            "button-secondary",
+            "Editar",
+        );
+        editButton.type = "button";
+        editButton.dataset.recurringAction = "edit";
+        editButton.dataset.recurringId = recurrence.id;
+
+        const toggleButton = createElement(
+            "button",
+            "button-secondary",
+            recurrence.active ? "Desativar" : "Reativar",
+        );
+        toggleButton.type = "button";
+        toggleButton.dataset.recurringAction = "toggle";
+        toggleButton.dataset.recurringId = recurrence.id;
+
+        const deleteButton = createElement(
+            "button",
+            "button-secondary recurring-delete-button",
+            "Excluir",
+        );
+        deleteButton.type = "button";
+        deleteButton.dataset.recurringAction = "delete";
+        deleteButton.dataset.recurringId = recurrence.id;
+
+        actions.append(editButton, toggleButton, deleteButton);
+        row.append(heading, meta, actions);
+        recurringTransactionsList.append(row);
+    }
+}
+
+async function loadRecurringTransactions() {
+    recurringTransactionsList.replaceChildren(
+        createElement("p", "empty-state", "Carregando recorrências..."),
+    );
+
+    let processingError = null;
+    let transactionsCreated = 0;
+
+    // Processa apenas ocorrências vencidas; o backend evita duplicações.
+    try {
+        const processResponse = await fetch(
+            "/recurring-transactions/process-due",
+            {
+                method: "POST",
+                headers: {
+                    Accept: "application/json",
+                },
+            },
+        );
+
+        if (!processResponse.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    processResponse,
+                    "Não foi possível processar as recorrências vencidas.",
+                ),
+            );
+        }
+
+        const processingData = await processResponse.json();
+        transactionsCreated = Number(
+            processingData.transactions_created || 0,
+        );
+    } catch (error) {
+        processingError = error;
+        console.error("Erro ao processar recorrências vencidas:", error);
+    }
+
+    // Mesmo se o processamento falhar, tenta exibir a lista cadastrada.
+    try {
+        const response = await fetch("/recurring-transactions/", {
+            headers: {
+                Accept: "application/json",
+            },
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível carregar as recorrências.",
+                ),
+            );
+        }
+
+        const data = await response.json();
+        currentRecurringTransactions = Array.isArray(data) ? data : [];
+
+        renderRecurringTransactions(currentRecurringTransactions);
+
+        if (processingError) {
+            showRecurringTransactionsMessage(
+                "Lista carregada, mas não foi possível processar "
+                    + "as recorrências vencidas: "
+                    + processingError.message,
+                "error",
+            );
+            return;
+        }
+
+        if (transactionsCreated > 0) {
+            // Atualiza o resumo financeiro e o histórico mensal.
+            await loadDashboard();
+
+            showRecurringTransactionsMessage(
+                `${transactionsCreated} movimentação(ões) gerada(s) `
+                    + "por recorrências vencidas. "
+                    + `${currentRecurringTransactions.length} recorrência(s) cadastrada(s).`,
+                "success",
+            );
+            return;
+        }
+
+        showRecurringTransactionsMessage(
+            `${currentRecurringTransactions.length} recorrência(s) encontrada(s).`,
+        );
+    } catch (error) {
+        console.error("Erro ao carregar recorrências:", error);
+
+        recurringTransactionsList.replaceChildren(
+            createElement(
+                "p",
+                "empty-state",
+                "Não foi possível carregar a lista.",
+            ),
+        );
+
+        showRecurringTransactionsMessage(
+            error.message || "Não foi possível carregar as recorrências.",
+            "error",
+        );
+    }
+}
+
+function startRecurringEditing(recurrence) {
+    editingRecurringTransactionId = recurrence.id;
+
+    recurringTypeInput.value = recurrence.type;
+    recurringAmountInput.value = recurrence.amount;
+    recurringDescriptionInput.value = recurrence.description;
+    recurringCategoryInput.value = recurrence.category;
+    recurringFrequencyInput.value = recurrence.frequency;
+    recurringStartDateInput.value = recurrence.start_date;
+    recurringStartDateInput.disabled = true;
+    recurringEndDateInput.value = recurrence.end_date || "";
+    recurringEndDateInput.min = recurrence.start_date;
+
+    saveRecurringTransactionButton.textContent = "Salvar alterações";
+    cancelRecurringEditingButton.style.display = "inline-flex";
+
+    showRecurringFormMessage(
+        "Modo de edição: a data inicial não pode ser alterada.",
+    );
+
+    recurringTransactionForm.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+    });
+}
+
+function cancelRecurringEditing() {
+    editingRecurringTransactionId = null;
+    recurringTransactionForm.reset();
+
+    recurringStartDateInput.disabled = false;
+    recurringStartDateInput.value = getLocalDateString();
+    recurringEndDateInput.min = recurringStartDateInput.value;
+
+    saveRecurringTransactionButton.textContent = "Cadastrar recorrência";
+    cancelRecurringEditingButton.style.display = "none";
+
+    showRecurringFormMessage("");
+}
+
+async function submitRecurringTransaction(event) {
+    event.preventDefault();
+
+    if (!recurringTransactionForm.reportValidity()) {
+        return;
+    }
+
+    const formData = new FormData(recurringTransactionForm);
+    const wasEditing = editingRecurringTransactionId !== null;
+
+    const payload = {
+        type: formData.get("type"),
+        description: String(formData.get("description") || "").trim(),
+        amount: formData.get("amount"),
+        category: String(formData.get("category") || "").trim(),
+        frequency: formData.get("frequency"),
+        end_date: formData.get("end_date") || null,
+    };
+
+    if (!wasEditing) {
+        payload.start_date = formData.get("start_date");
+    }
+
+    if (
+        !payload.description
+        || !payload.category
+        || !Number.isFinite(Number(payload.amount))
+        || Number(payload.amount) <= 0
+    ) {
+        showRecurringFormMessage(
+            "Preencha todos os campos com valores válidos.",
+            "error",
+        );
+        return;
+    }
+
+    if (
+        payload.end_date
+        && payload.end_date < (payload.start_date || recurringStartDateInput.value)
+    ) {
+        showRecurringFormMessage(
+            "A data final não pode ser anterior à data inicial.",
+            "error",
+        );
+        return;
+    }
+
+    const url = wasEditing
+        ? `/recurring-transactions/${encodeURIComponent(editingRecurringTransactionId)}`
+        : "/recurring-transactions/";
+
+    saveRecurringTransactionButton.disabled = true;
+    cancelRecurringEditingButton.disabled = true;
+    saveRecurringTransactionButton.textContent = "Salvando...";
+
+    try {
+        const response = await fetch(url, {
+            method: wasEditing ? "PATCH" : "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível salvar a recorrência.",
+                ),
+            );
+        }
+
+        if (wasEditing) {
+            cancelRecurringEditing();
+        } else {
+            recurringTransactionForm.reset();
+            recurringStartDateInput.value = getLocalDateString();
+            recurringEndDateInput.min = recurringStartDateInput.value;
+        }
+
+        showRecurringFormMessage(
+            wasEditing
+                ? "Recorrência atualizada com sucesso!"
+                : "Recorrência cadastrada com sucesso!",
+            "success",
+        );
+
+        await loadRecurringTransactions();
+    } catch (error) {
+        console.error("Erro ao salvar recorrência:", error);
+
+        showRecurringFormMessage(
+            error.message || "Não foi possível salvar a recorrência.",
+            "error",
+        );
+    } finally {
+        saveRecurringTransactionButton.disabled = false;
+        cancelRecurringEditingButton.disabled = false;
+        saveRecurringTransactionButton.textContent =
+            editingRecurringTransactionId !== null
+                ? "Salvar alterações"
+                : "Cadastrar recorrência";
+    }
+}
+
+async function handleRecurringTransactionsListClick(event) {
+    if (!(event.target instanceof Element)) {
+        return;
+    }
+
+    const button = event.target.closest("button[data-recurring-action]");
+
+    if (!button) {
+        return;
+    }
+
+    const recurrence = currentRecurringTransactions.find(
+        (item) => item.id === button.dataset.recurringId,
+    );
+
+    if (!recurrence) {
+        showRecurringTransactionsMessage(
+            "Não foi possível localizar essa recorrência. Atualize a lista.",
+            "error",
+        );
+        return;
+    }
+
+    if (button.dataset.recurringAction === "edit") {
+        startRecurringEditing(recurrence);
+        return;
+    }
+
+    if (button.dataset.recurringAction === "delete") {
+        const confirmed = window.confirm(
+            `Excluir a recorrência "${recurrence.description}"? `
+            + "As movimentações já registradas serão mantidas no histórico.",
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch(
+                `/recurring-transactions/${encodeURIComponent(recurrence.id)}`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Accept: "application/json",
+                    },
+                },
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    await readErrorMessage(
+                        response,
+                        "Não foi possível excluir a recorrência.",
+                    ),
+                );
+            }
+
+            await loadRecurringTransactions();
+
+            showRecurringTransactionsMessage(
+                "Recorrência excluída. As movimentações anteriores "
+                    + "foram preservadas no histórico.",
+                "success",
+            );
+        } catch (error) {
+            console.error("Erro ao excluir recorrência:", error);
+
+            showRecurringTransactionsMessage(
+                error.message || "Não foi possível excluir a recorrência.",
+                "error",
+            );
+        }
+
+        return;
+    }
+
+    if (button.dataset.recurringAction !== "toggle") {
+        return;
+    }
+
+    const newActiveState = !recurrence.active;
+    const actionLabel = newActiveState ? "reativar" : "desativar";
+
+    if (
+        !window.confirm(
+            `Deseja ${actionLabel} a recorrência "${recurrence.description}"?`,
+        )
+    ) {
+        return;
+    }
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch(
+            `/recurring-transactions/${encodeURIComponent(recurrence.id)}`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                },
+                body: JSON.stringify({ active: newActiveState }),
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    `Não foi possível ${actionLabel} a recorrência.`,
+                ),
+            );
+        }
+
+        await loadRecurringTransactions();
+
+        showRecurringTransactionsMessage(
+            newActiveState
+                ? "Recorrência reativada com sucesso."
+                : "Recorrência desativada com sucesso.",
+            "success",
+        );
+    } catch (error) {
+        console.error("Erro ao alterar recorrência:", error);
+
+        showRecurringTransactionsMessage(
+            error.message || `Não foi possível ${actionLabel} a recorrência.`,
+            "error",
+        );
+    }
+}
+
 function initializeDashboard() {
     initializeSectionNavigation();
 
@@ -2386,6 +2942,21 @@ function initializeDashboard() {
     monthInput.value = String(now.getMonth() + 1);
     yearInput.value = String(now.getFullYear());
     transactionDateInput.value = getLocalDateString();
+    recurringStartDateInput.value = getLocalDateString();
+    recurringEndDateInput.min = recurringStartDateInput.value;
+    cancelRecurringEditingButton.style.display = "none";
+
+    recurringStartDateInput.addEventListener("change", () => {
+        recurringEndDateInput.min = recurringStartDateInput.value;
+
+        if (
+            recurringEndDateInput.value
+            && recurringEndDateInput.value < recurringStartDateInput.value
+        ) {
+            recurringEndDateInput.value = "";
+        }
+    });
+
     setTransactionDateRangeToMonth(
         Number(yearInput.value),
         Number(monthInput.value),
@@ -2401,6 +2972,23 @@ function initializeDashboard() {
     });
 
     transactionForm.addEventListener("submit", submitTransaction);
+    recurringTransactionForm.addEventListener(
+        "submit",
+        submitRecurringTransaction,
+    );
+    cancelRecurringEditingButton.addEventListener(
+        "click",
+        cancelRecurringEditing,
+    );
+    refreshRecurringTransactionsButton.addEventListener(
+        "click",
+        loadRecurringTransactions,
+    );
+    recurringTransactionsList.addEventListener(
+        "click",
+        handleRecurringTransactionsListClick,
+    );
+
     budgetForm.addEventListener("submit", submitBudget);
     financialGoalForm.addEventListener("submit", submitFinancialGoal);
     contributionForm.addEventListener(
@@ -2422,6 +3010,7 @@ function initializeDashboard() {
 
     contributionDateInput.value = getLocalDateString();
     loadFinancialGoals();
+    loadRecurringTransactions();
 
     transactionTypeFilter.addEventListener("change", applyTransactionFilters);
     transactionCategoryFilter.addEventListener("change", applyTransactionFilters);

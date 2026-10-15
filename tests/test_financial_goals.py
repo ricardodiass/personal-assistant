@@ -286,3 +286,42 @@ def test_delete_missing_contribution_returns_404():
     )
 
     assert response.status_code == 404
+
+def test_contribution_reduces_monthly_available_balance(cleanup_goals):
+    goal = create_goal(cleanup_goals, target_amount="1000.00")
+
+    contribution = client.post(
+        f"/financial-goals/{goal['id']}/contributions",
+        json={
+            "amount": "75.50",
+            "contribution_date": "2099-04-14",
+            "notes": "Teste de impacto no saldo",
+        },
+    )
+    assert contribution.status_code == 201
+
+    response = client.get(
+        "/dashboard/monthly",
+        params={"year": 2099, "month": 4},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert Decimal(data["total_receitas"]) == Decimal("0.00")
+    assert Decimal(data["total_despesas"]) == Decimal("0.00")
+    assert Decimal(data["total_aportes"]) == Decimal("75.50")
+    assert Decimal(data["saldo"]) == Decimal("-75.50")
+
+    history_response = client.get(
+        "/dashboard/history",
+        params={"year": 2099, "month": 4},
+    )
+    assert history_response.status_code == 200
+
+    april = next(
+        item
+        for item in history_response.json()
+        if item["year"] == 2099 and item["month"] == 4
+    )
+    assert Decimal(april["total_aportes"]) == Decimal("75.50")
+    assert Decimal(april["saldo"]) == Decimal("-75.50")

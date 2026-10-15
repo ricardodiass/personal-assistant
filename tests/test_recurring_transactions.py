@@ -37,6 +37,21 @@ def recurring_ids():
         db.commit()
 
 
+@pytest.fixture
+def transaction_ids():
+    ids = []
+    yield ids
+
+    with SessionLocal() as db:
+        if ids:
+            db.execute(
+                delete(TransactionModel).where(
+                    TransactionModel.id.in_(ids)
+                )
+            )
+        db.commit()
+
+
 def create_recurrence(recurring_ids, **overrides):
     data = {
         "type": "despesa",
@@ -178,3 +193,55 @@ def test_update_and_deactivate_recurrence(recurring_ids):
     assert any(
         item["id"] == recurrence_id for item in listed.json()
     )
+
+def test_delete_recurring_transaction_preserves_history(
+    recurring_ids,
+    transaction_ids,
+):
+    created = create_recurrence(
+        recurring_ids,
+        start_date="2099-10-01",
+        end_date="2099-10-01",
+    )
+    assert created.status_code == 201
+
+    recurrence_id = created.json()["id"]
+
+    processed = client.post(
+        "/recurring-transactions/process-due",
+        params={
+            "as_of": "2099-10-01",
+            "recurrence_id": recurrence_id,
+        },
+    )
+    assert processed.status_code == 200
+    assert processed.json()["transactions_created"] == 1
+
+    with SessionLocal() as db:
+        original = db.scalars(
+            select(TransactionModel).where(
+                TransactionModel.recurring_transaction_id == recurrence_id
+            )
+        ).one()
+
+        original_id = original.id
+        original_amount = original.amount
+        original_date = original.transaction_date
+        original_description = original.description
+        transaction_ids.append(original_id)
+
+    deleted = client.delete(f"/recurring-transactions/{recurrence_id}")
+    assert deleted.status_code == 204
+
+    missing = client.get(f"/recurring-transactions/{recurrence_id}")
+    assert missing.status_code == 404
+
+    with SessionLocal() as db:
+        preserved = db.get(TransactionModel, original_id)
+
+        assert preserved is not None
+        assert preserved.amount == original_amount
+        assert preserved.transaction_date == original_date
+        assert preserved.description == original_description
+        assert preserved.recurring_transaction_id is None
+        assert preserved.recurrence_date is None
