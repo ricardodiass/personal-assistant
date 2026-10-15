@@ -19,6 +19,7 @@ def send_signed_message(
     message_id="wamid.auto-reply-test",
     sender="5511999999999",
     allowed_senders="5511999999999",
+    text="Gastei 35,90 no almoço",
 ):
     monkeypatch.setattr(
         settings,
@@ -39,7 +40,7 @@ def send_signed_message(
                                     "id": message_id,
                                     "type": "text",
                                     "text": {
-                                        "body": "Gastei 35,90 no almoço"
+                                        "body": text
                                     },
                                 }
                             ]
@@ -241,3 +242,98 @@ def test_unauthorized_sender_is_not_processed(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["messages_count"] == 1
+
+def test_auto_reply_financial_summary_command(monkeypatch):
+    monkeypatch.setattr(settings, "whatsapp_app_secret", APP_SECRET)
+    monkeypatch.setattr(settings, "whatsapp_auto_reply_enabled", True)
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.process_incoming_message",
+        lambda *args, **kwargs: {
+            "duplicate": False,
+            "status": "ignored",
+            "transaction": None,
+        },
+    )
+
+    queries = []
+
+    def fake_build_reply(db, query_type):
+        queries.append(query_type)
+        return "Resumo financeiro — Outubro de 2026"
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.build_financial_query_reply",
+        fake_build_reply,
+    )
+
+    sent_messages = []
+
+    async def fake_send_text_message(to, body):
+        sent_messages.append({"to": to, "body": body})
+        return {}
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.send_text_message",
+        fake_send_text_message,
+    )
+
+    response = send_signed_message(
+        monkeypatch,
+        message_id="wamid.query-summary-test",
+        text="saldo do mês",
+    )
+
+    assert response.status_code == 200
+    assert queries == ["summary"]
+    assert len(sent_messages) == 1
+    assert sent_messages[0]["to"] == "5511999999999"
+    assert "Resumo financeiro" in sent_messages[0]["body"]
+
+
+def test_auto_reply_expense_query_command(monkeypatch):
+    monkeypatch.setattr(settings, "whatsapp_app_secret", APP_SECRET)
+    monkeypatch.setattr(settings, "whatsapp_auto_reply_enabled", True)
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.process_incoming_message",
+        lambda *args, **kwargs: {
+            "duplicate": False,
+            "status": "ignored",
+            "transaction": None,
+        },
+    )
+
+    queries = []
+
+    def fake_build_reply(db, query_type):
+        queries.append(query_type)
+        return "Gastos do mês — Total de despesas: R$ 150,00"
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.build_financial_query_reply",
+        fake_build_reply,
+    )
+
+    sent_messages = []
+
+    async def fake_send_text_message(to, body):
+        sent_messages.append({"to": to, "body": body})
+        return {}
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.send_text_message",
+        fake_send_text_message,
+    )
+
+    response = send_signed_message(
+        monkeypatch,
+        message_id="wamid.query-expenses-test",
+        text="gastos do mês",
+    )
+
+    assert response.status_code == 200
+    assert queries == ["expenses"]
+    assert len(sent_messages) == 1
+    assert sent_messages[0]["to"] == "5511999999999"
+    assert "Gastos do mês" in sent_messages[0]["body"]

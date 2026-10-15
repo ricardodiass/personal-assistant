@@ -1,0 +1,191 @@
+import re
+import unicodedata
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models import FinancialContributionModel, TransactionModel
+
+
+MONTH_NAMES = (
+    "janeiro", "fevereiro", "março", "abril",
+    "maio", "junho", "julho", "agosto",
+    "setembro", "outubro", "novembro", "dezembro",
+)
+
+SUMMARY_COMMANDS = {
+    "saldo",
+    "saldo do mes",
+    "resumo financeiro",
+    "resumo do mes",
+    "resumo mensal",
+    "resumo financeiro do mes",
+}
+
+EXPENSE_COMMANDS = {
+    "gastos",
+    "gastos do mes",
+    "despesas",
+    "despesas do mes",
+    "despesas do mes atual",
+}
+
+
+def normalize_command(text: str) -> str:
+    """Normaliza acentos, maiúsculas e pontuação de um comando."""
+    normalized = unicodedata.normalize("NFKD", text)
+    normalized = normalized.encode("ascii", "ignore").decode("ascii")
+    normalized = normalized.casefold()
+    return re.sub(r"[^a-z0-9]+", " ", normalized).strip()
+
+
+def parse_financial_query(text: str | None) -> str | None:
+    """Identifica comandos de consulta sem confundi-los com lançamentos."""
+    if not text or not text.strip():
+        return None
+
+    command = normalize_command(text)
+
+    if command in SUMMARY_COMMANDS:
+        return "summary"
+
+    if command in EXPENSE_COMMANDS:
+        return "expenses"
+
+    return None
+
+
+def format_brl(value: Decimal | int | float | None) -> str:
+    amount = Decimal(str(value or 0))
+    formatted = f"{amount:,.2f}"
+    formatted = (
+        formatted.replace(",", "X")
+        .replace(".", ",")
+        .replace("X", ".")
+    )
+    return f"R$ {formatted}"
+
+
+def get_month_totals(
+    db: Session,
+    reference_date: date | None = None,
+) -> dict:
+    """Obtém receitas, despesas, aportes e saldo do mês de referência."""
+    reference_date = reference_date or date.today()
+    start_date = reference_date.replace(day=1)
+
+    if reference_date.month == 12:
+        end_date = date(reference_date.year + 1, 1, 1)
+    else:
+        end_date = date(
+            reference_date.year,
+            reference_date.month + 1,
+            1,
+        )
+
+    totals = (
+        db.query(
+            TransactionModel.type,
+            func.sum(TransactionModel.amount),
+        )
+        .filter(
+            TransactionModel.transaction_date >= start_date,
+            TransactionModel.transaction_date < end_date,
+        )
+        .group_by(TransactionModel.type)
+        .all()
+    )
+
+    income = Decimal("0.00")
+    expenses = Decimal("0.00")
+
+    for transaction_type, total in totals:
+        if transaction_type == "receita":
+            income = total or Decimal("0.00")
+        elif transaction_type == "despesa":
+            expenses = total or Decimal("0.00")
+
+    contributions = (
+        db.query(func.sum(FinancialContributionModel.amount))
+        .filter(
+            FinancialContributionModel.contribution_date >= start_date,
+            FinancialContributionModel.contribution_date < end_date,
+        )
+        .scalar()
+        or Decimal("0.00")
+    )
+
+    return {
+        "year": reference_date.year,
+        "month": reference_date.month,
+        "income": income,
+        "expenses": expenses,
+        "contributions": contributions,
+        "balance": income - expenses - contributions,
+        "start_date": start_date,
+        "end_date": end_date,
+    }
+
+
+def build_financial_query_reply(
+    db: Session,
+    query_type: str,
+    reference_date: date | None = None,
+) -> str:
+    """Monta a resposta textual para um comando financeiro reconhecido."""
+    reference_date = reference_date or date.today()
+    totals = get_month_totals(db, reference_date)
+    month_label = (
+        f"{MONTH_NAMES[reference_date.month - 1].capitalize()}"
+        f" de {reference_date.year}"
+    )
+
+    if query_type == "summary":
+        return (
+            f"📊 Resumo financeiro — {month_label}\n\n"
+            f"Receitas: {format_brl(totals['income'])}\n"
+            f"Despesas: {format_brl(totals['expenses'])}\n"
+            f"Aportes: {format_brl(totals['contributions'])}\n"
+            f"Saldo disponível: {format_brl(totals['balance'])}"
+        )
+
+    if query_type == "expenses":
+        rows = (
+            db.query(
+                TransactionModel.category,
+                func.sum(TransactionModel.amount).label("total"),
+            )
+            .filter(
+                TransactionModel.type == "despesa",
+                TransactionModel.transaction_date >= totals["start_date"],
+                TransactionModel.transaction_date < totals["end_date"],
+            )
+            .group_by(TransactionModel.category)
+            .order_by(
+                func.sum(TransactionModel.amount).desc(),
+                TransactionModel.category.asc(),
+            )
+            .all()
+        )
+
+        lines = [
+            f"💸 Gastos de {month_label}",
+            "",
+            f"Total de despesas: {format_brl(totals['expenses'])}",
+        ]
+
+        if rows:
+            lines.extend(["", "Por categoria:"])
+            for category, total in rows[:10]:
+                lines.append(f"• {category}: {format_brl(total)}")
+
+            if len(rows) > 10:
+                lines.append("• Demais categorias: consulte o painel.")
+        else:
+            lines.extend(["", "Nenhuma despesa registrada neste mês."])
+
+        return "\n".join(lines)
+
+    raise ValueError("Tipo de consulta financeira não reconhecido.")

@@ -15,6 +15,10 @@ from app.services.whatsapp import (
     send_text_message,
 )
 from app.services.whatsapp_transactions import process_incoming_message
+from app.services.whatsapp_queries import (
+    build_financial_query_reply,
+    parse_financial_query,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -173,7 +177,12 @@ async def receive_webhook(
                     and not result["duplicate"]
                     and message_type == "text"
                 ):
-                    reply = build_auto_reply(result)
+                    query_type = parse_financial_query(extracted["text"])
+
+                    if query_type:
+                        reply = build_financial_query_reply(db, query_type)
+                    else:
+                        reply = build_auto_reply(result)
 
                     try:
                         await send_text_message(sender, reply)
