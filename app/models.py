@@ -45,6 +45,14 @@ class TaskModel(Base):
 class TransactionModel(Base):
     __tablename__ = "transactions"
 
+    __table_args__ = (
+        UniqueConstraint(
+            "recurring_transaction_id",
+            "recurrence_date",
+            name="uq_transaction_recurring_occurrence",
+        ),
+    )
+
     id: Mapped[str] = mapped_column(
         String(36),
         primary_key=True,
@@ -70,6 +78,66 @@ class TransactionModel(Base):
         Date,
         nullable=False,
         default=date.today,
+    )
+    recurring_transaction_id: Mapped[str | None] = mapped_column(
+        ForeignKey("recurring_transactions.id"),
+        nullable=True,
+    )
+    recurrence_date: Mapped[date | None] = mapped_column(
+        Date,
+        nullable=True,
+    )
+
+
+class RecurringTransactionModel(Base):
+    __tablename__ = "recurring_transactions"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid4()),
+    )
+    type: Mapped[str] = mapped_column(
+        String(10),
+        nullable=False,
+    )
+    description: Mapped[str] = mapped_column(
+        String(200),
+        nullable=False,
+    )
+    amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+    )
+    category: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+    )
+    frequency: Mapped[str] = mapped_column(
+        String(10),
+        nullable=False,
+    )
+    start_date: Mapped[date] = mapped_column(
+        Date,
+        nullable=False,
+    )
+    next_run_date: Mapped[date] = mapped_column(
+        Date,
+        nullable=False,
+    )
+    end_date: Mapped[date | None] = mapped_column(
+        Date,
+        nullable=True,
+    )
+    active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
     )
 
 
