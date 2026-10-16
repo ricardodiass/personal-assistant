@@ -14,9 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.core.settings import settings
-from app.models import BudgetModel, TransactionModel
+from app.models import BudgetModel, TransactionModel, UserModel
 from app.services.whatsapp import (
     WhatsAppAPIError,
     WhatsAppConfigurationError,
@@ -90,6 +91,7 @@ def calculate_budget_status(
 
 def get_budget_spending(
     db: Session,
+    user_id: str,
     category: str,
     year: int,
     month: int,
@@ -104,6 +106,7 @@ def get_budget_spending(
     total = (
         db.query(func.sum(TransactionModel.amount))
         .filter(
+            TransactionModel.user_id == user_id,
             TransactionModel.type == "despesa",
             TransactionModel.category == category,
             TransactionModel.transaction_date >= start_date,
@@ -128,11 +131,13 @@ def format_brl(value: Decimal) -> str:
 @router.post("/", response_model=BudgetResponse, status_code=201)
 def create_budget(
     data: BudgetCreate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     existing = (
         db.query(BudgetModel)
         .filter(
+            BudgetModel.user_id == current_user.id,
             BudgetModel.category == data.category,
             BudgetModel.year == data.year,
             BudgetModel.month == data.month,
@@ -146,7 +151,10 @@ def create_budget(
             detail="Já existe um orçamento para essa categoria nesse mês.",
         )
 
-    budget = BudgetModel(**data.model_dump())
+    budget = BudgetModel(
+        user_id=current_user.id,
+        **data.model_dump(),
+    )
 
     db.add(budget)
     db.commit()
@@ -159,11 +167,13 @@ def create_budget(
 def list_budgets(
     year: int = Query(..., ge=2000, le=2100),
     month: int = Query(..., ge=1, le=12),
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     budgets = (
         db.query(BudgetModel)
         .filter(
+            BudgetModel.user_id == current_user.id,
             BudgetModel.year == year,
             BudgetModel.month == month,
         )
@@ -176,6 +186,7 @@ def list_budgets(
     for budget in budgets:
         total_despesas = get_budget_spending(
             db=db,
+            user_id=current_user.id,
             category=budget.category,
             year=budget.year,
             month=budget.month,
@@ -254,6 +265,7 @@ async def notify_budget_alert(
 
     total_despesas = get_budget_spending(
         db=db,
+        user_id=budget.user_id,
         category=budget.category,
         year=budget.year,
         month=budget.month,
@@ -329,9 +341,17 @@ class BudgetUpdate(BaseModel):
 def update_budget(
     budget_id: str,
     data: BudgetUpdate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    budget = db.get(BudgetModel, budget_id)
+    budget = (
+        db.query(BudgetModel)
+        .filter(
+            BudgetModel.id == budget_id,
+            BudgetModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if budget is None:
         raise HTTPException(
@@ -350,9 +370,17 @@ def update_budget(
 @router.delete("/{budget_id}")
 def delete_budget(
     budget_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    budget = db.get(BudgetModel, budget_id)
+    budget = (
+        db.query(BudgetModel)
+        .filter(
+            BudgetModel.id == budget_id,
+            BudgetModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if budget is None:
         raise HTTPException(

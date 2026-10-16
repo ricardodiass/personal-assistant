@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.settings import settings
+from app.models import UserModel
 from app.services.whatsapp import (
     WhatsAppAPIError,
     WhatsAppConfigurationError,
@@ -41,18 +42,48 @@ def is_valid_signature(payload: bytes, signature: str | None) -> bool:
     return hmac.compare_digest(expected_signature, signature)
 
 
+def normalize_phone(number: str) -> str:
+    """Mantém somente os dígitos de um número telefônico."""
+    return re.sub(r"\D", "", number)
+
+
 def is_authorized_sender(sender: str) -> bool:
     configured_senders = settings.whatsapp_allowed_senders.split(",")
 
     allowed = {
-        re.sub(r"\\D", "", item)
+        normalize_phone(item)
         for item in configured_senders
-        if re.sub(r"\\D", "", item)
+        if normalize_phone(item)
     }
 
-    normalized_sender = re.sub(r"\\D", "", sender)
-
+    normalized_sender = normalize_phone(sender)
     return bool(normalized_sender and normalized_sender in allowed)
+
+
+def resolve_user_for_sender(db: Session, sender: str) -> UserModel | None:
+    """Localiza um único usuário ativo cadastrado para o telefone."""
+    normalized_sender = normalize_phone(sender)
+
+    if not normalized_sender:
+        return None
+
+    users = (
+        db.query(UserModel)
+        .filter(
+            UserModel.is_active.is_(True),
+            UserModel.whatsapp_number.is_not(None),
+        )
+        .all()
+    )
+
+    matches = [
+        user for user in users
+        if normalize_phone(user.whatsapp_number or "") == normalized_sender
+    ]
+
+    # Não escolher arbitrariamente caso existam números duplicados
+    # com formatos diferentes no banco.
+    return matches[0] if len(matches) == 1 else None
 
 
 def build_auto_reply(result: dict) -> str:
@@ -164,8 +195,19 @@ async def receive_webhook(
                     )
                     continue
 
+                user = resolve_user_for_sender(db, sender)
+
+                if user is None:
+                    logger.warning(
+                        "Mensagem ignorada: telefone sem usuário ativo "
+                        "cadastrado (message_id=%s)",
+                        message_id,
+                    )
+                    continue
+
                 result = process_incoming_message(
                     db,
+                    user_id=user.id,
                     message_id=message_id,
                     sender=sender,
                     message_type=message_type,
@@ -180,7 +222,7 @@ async def receive_webhook(
                     query_type = parse_financial_query(extracted["text"])
 
                     if query_type:
-                        reply = build_financial_query_reply(db, query_type)
+                        reply = build_financial_query_reply(db, user.id, query_type)
                     else:
                         reply = build_auto_reply(result)
 

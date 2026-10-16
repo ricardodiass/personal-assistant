@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -10,10 +10,13 @@ from app.api.routes.tasks import router as tasks_router
 from app.api.routes.transactions import router as transactions_router
 from app.api.routes.budgets import router as budgets_router
 from app.api.routes.dashboard import router as dashboard_router
+from app.api.routes.dashboard_access import router as dashboard_access_router
 from app.api.routes.financial_profile import router as financial_profile_router
 from app.api.routes.financial_goals import router as financial_goals_router
 from app.api.routes.recurring_transactions import router as recurring_transactions_router
+from app.core.auth import get_current_user
 from app.core.settings import settings
+from app.models import UserModel
 
 
 app = FastAPI(
@@ -42,7 +45,10 @@ def home():
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
-def dashboard_page(request: Request):
+def dashboard_page(
+    request: Request,
+    current_user: UserModel = Depends(get_current_user),
+):
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
@@ -56,6 +62,7 @@ app.include_router(tasks_router)
 app.include_router(transactions_router)
 app.include_router(budgets_router)
 app.include_router(dashboard_router)
+app.include_router(dashboard_access_router)
 app.include_router(financial_profile_router)
 app.include_router(financial_goals_router)
 app.include_router(recurring_transactions_router)

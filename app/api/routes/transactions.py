@@ -18,8 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models import TransactionModel
+from app.models import TransactionModel, UserModel
 
 
 router = APIRouter(
@@ -92,9 +93,11 @@ class TransactionPageResponse(BaseModel):
 @router.post("/", response_model=TransactionResponse, status_code=201)
 def create_transaction(
     data: TransactionCreate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     transaction = TransactionModel(
+        user_id=current_user.id,
         type=data.type,
         description=data.description,
         amount=data.amount,
@@ -115,6 +118,7 @@ def list_transactions(
     categoria: str | None = Query(default=None, min_length=1, max_length=50),
     data_inicio: date | None = None,
     data_fim: date | None = None,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if data_inicio and data_fim and data_inicio > data_fim:
@@ -123,7 +127,9 @@ def list_transactions(
             detail="A data inicial não pode ser posterior à data final.",
         )
 
-    query = db.query(TransactionModel)
+    query = db.query(TransactionModel).filter(
+        TransactionModel.user_id == current_user.id
+    )
 
     if tipo is not None:
         query = query.filter(TransactionModel.type == tipo)
@@ -153,6 +159,7 @@ def export_transactions_csv(
     categoria: str | None = Query(default=None, min_length=1, max_length=50),
     data_inicio: date | None = None,
     data_fim: date | None = None,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if data_inicio and data_fim and data_inicio > data_fim:
@@ -161,7 +168,9 @@ def export_transactions_csv(
             detail="A data inicial não pode ser posterior à data final.",
         )
 
-    query = db.query(TransactionModel)
+    query = db.query(TransactionModel).filter(
+        TransactionModel.user_id == current_user.id
+    )
 
     if tipo is not None:
         query = query.filter(TransactionModel.type == tipo)
@@ -231,6 +240,7 @@ def export_transactions_csv(
 @router.post("/import.csv")
 def import_transactions_csv(
     file: UploadFile = File(...),
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if not file.filename or not file.filename.lower().endswith(".csv"):
@@ -285,7 +295,11 @@ def import_transactions_csv(
     pending = []
 
     # Carrega as transações existentes para evitar reimportações.
-    existing_transactions = db.query(TransactionModel).all()
+    existing_transactions = (
+        db.query(TransactionModel)
+        .filter(TransactionModel.user_id == current_user.id)
+        .all()
+    )
 
     existing_keys = {
         (
@@ -378,6 +392,7 @@ def import_transactions_csv(
 
             pending.append(
                 TransactionModel(
+                    user_id=current_user.id,
                     type=transaction_type,
                     description=description,
                     amount=amount,
@@ -413,6 +428,7 @@ def list_transactions_paginated(
     categoria: str | None = Query(default=None, min_length=1, max_length=50),
     data_inicio: date | None = None,
     data_fim: date | None = None,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     if data_inicio and data_fim and data_inicio > data_fim:
@@ -421,7 +437,9 @@ def list_transactions_paginated(
             detail="A data inicial não pode ser posterior à data final.",
         )
 
-    query = db.query(TransactionModel)
+    query = db.query(TransactionModel).filter(
+        TransactionModel.user_id == current_user.id
+    )
 
     if tipo is not None:
         query = query.filter(TransactionModel.type == tipo)
@@ -445,6 +463,8 @@ def list_transactions_paginated(
     # A consulta não limita as opções às linhas da página atual.
     categories_query = db.query(
         TransactionModel.category
+    ).filter(
+        TransactionModel.user_id == current_user.id
     ).distinct()
 
     if tipo is not None:
@@ -495,6 +515,7 @@ def list_transactions_paginated(
 def monthly_summary(
     year: int = Query(..., ge=2000, le=2100),
     month: int = Query(..., ge=1, le=12),
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     start_date = date(year, month, 1)
@@ -510,6 +531,7 @@ def monthly_summary(
             func.sum(TransactionModel.amount),
         )
         .filter(
+            TransactionModel.user_id == current_user.id,
             TransactionModel.transaction_date >= start_date,
             TransactionModel.transaction_date < end_date,
         )
@@ -538,9 +560,17 @@ def monthly_summary(
 @router.get("/{transaction_id}", response_model=TransactionResponse)
 def get_transaction(
     transaction_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    transaction = db.get(TransactionModel, transaction_id)
+    transaction = (
+        db.query(TransactionModel)
+        .filter(
+            TransactionModel.id == transaction_id,
+            TransactionModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if transaction is None:
         raise HTTPException(
@@ -555,9 +585,17 @@ def get_transaction(
 def update_transaction(
     transaction_id: str,
     data: TransactionUpdate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    transaction = db.get(TransactionModel, transaction_id)
+    transaction = (
+        db.query(TransactionModel)
+        .filter(
+            TransactionModel.id == transaction_id,
+            TransactionModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if transaction is None:
         raise HTTPException(
@@ -579,9 +617,17 @@ def update_transaction(
 @router.delete("/{transaction_id}", status_code=204)
 def delete_transaction(
     transaction_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    transaction = db.get(TransactionModel, transaction_id)
+    transaction = (
+        db.query(TransactionModel)
+        .filter(
+            TransactionModel.id == transaction_id,
+            TransactionModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if transaction is None:
         raise HTTPException(
@@ -608,6 +654,7 @@ class CategorySummaryItem(BaseModel):
 def category_spending_summary(
     year: int = Query(..., ge=2000, le=2100),
     month: int = Query(..., ge=1, le=12),
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     start_date = date(year, month, 1)
@@ -624,6 +671,7 @@ def category_spending_summary(
             func.count(TransactionModel.id).label("quantidade"),
         )
         .filter(
+            TransactionModel.user_id == current_user.id,
             TransactionModel.type == "despesa",
             TransactionModel.transaction_date >= start_date,
             TransactionModel.transaction_date < end_date,

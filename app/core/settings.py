@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     whatsapp_alert_recipient: str = ""
     whatsapp_alert_trigger_token: str = ""
 
+    # Acesso seguro ao dashboard pessoal
+    session_secret_key: str = ""
+    dashboard_public_url: str = ""
+    dashboard_owner_whatsapp_number: str = ""
+    dashboard_access_token_ttl_minutes: int = 10
+    dashboard_session_max_age_seconds: int = 43200
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

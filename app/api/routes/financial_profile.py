@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models import FinancialProfileModel, TransactionModel
+from app.models import FinancialProfileModel, TransactionModel, UserModel
 from app.services.investment_recommendation import (
     calculate_investment_recommendation,
 )
@@ -17,9 +18,6 @@ router = APIRouter(
     prefix="/financial-profile",
     tags=["Perfil financeiro"],
 )
-
-DEFAULT_PROFILE_ID = "default"
-
 
 class FinancialProfileUpdate(BaseModel):
     emergency_reserve_balance: Decimal = Field(
@@ -87,12 +85,20 @@ class InvestmentRecommendationResponse(BaseModel):
     observacao: str
 
 
-def get_or_create_profile(db: Session) -> FinancialProfileModel:
-    profile = db.get(FinancialProfileModel, DEFAULT_PROFILE_ID)
+def get_or_create_profile(
+    db: Session,
+    user_id: str,
+) -> FinancialProfileModel:
+    profile = (
+        db.query(FinancialProfileModel)
+        .filter(FinancialProfileModel.user_id == user_id)
+        .first()
+    )
 
     if profile is None:
         profile = FinancialProfileModel(
-            id=DEFAULT_PROFILE_ID,
+            id=user_id,
+            user_id=user_id,
             emergency_reserve_balance=Decimal("0.00"),
             high_interest_debt_balance=Decimal("0.00"),
             upcoming_commitments=Decimal("0.00"),
@@ -108,17 +114,19 @@ def get_or_create_profile(db: Session) -> FinancialProfileModel:
 
 @router.get("", response_model=FinancialProfileResponse)
 def read_financial_profile(
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return get_or_create_profile(db)
+    return get_or_create_profile(db, current_user.id)
 
 
 @router.put("", response_model=FinancialProfileResponse)
 def update_financial_profile(
     data: FinancialProfileUpdate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    profile = get_or_create_profile(db)
+    profile = get_or_create_profile(db, current_user.id)
 
     for field, value in data.model_dump().items():
         setattr(profile, field, value)
@@ -136,6 +144,7 @@ def update_financial_profile(
 def read_investment_recommendation(
     year: int = Query(..., ge=2000, le=2100),
     month: int = Query(..., ge=1, le=12),
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     # Inclui o mês selecionado e os cinco meses anteriores.
@@ -169,6 +178,7 @@ def read_investment_recommendation(
             TransactionModel.amount,
         )
         .filter(
+            TransactionModel.user_id == current_user.id,
             TransactionModel.transaction_date >= start_date,
             TransactionModel.transaction_date < end_date,
         )
@@ -206,7 +216,7 @@ def read_investment_recommendation(
     current_expenses = selected_month["total_despesas"]
     current_balance = current_income - current_expenses
 
-    profile = get_or_create_profile(db)
+    profile = get_or_create_profile(db, current_user.id)
 
     recommendation = calculate_investment_recommendation(
         current_income=current_income,

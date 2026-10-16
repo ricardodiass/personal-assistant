@@ -1,5 +1,4 @@
-from calendar import monthrange
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -7,8 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models import RecurringTransactionModel, TransactionModel
+from app.models import RecurringTransactionModel, TransactionModel, UserModel
+from app.services.recurring_processing import (
+    next_occurrence,
+    process_due_recurrences as process_due_recurrences_service,
+)
 
 
 router = APIRouter(
@@ -87,37 +91,6 @@ class ProcessDueResponse(BaseModel):
     transactions_created: int
 
 
-def next_occurrence(
-    current_date: date,
-    frequency: Frequency,
-    anchor_date: date,
-) -> date:
-    """Calcula a próxima ocorrência sem perder o dia original do mês."""
-    if frequency == "diaria":
-        return current_date + timedelta(days=1)
-
-    if frequency == "semanal":
-        return current_date + timedelta(weeks=1)
-
-    if frequency == "mensal":
-        if current_date.month == 12:
-            year = current_date.year + 1
-            month = 1
-        else:
-            year = current_date.year
-            month = current_date.month + 1
-
-        day = min(anchor_date.day, monthrange(year, month)[1])
-        return date(year, month, day)
-
-    year = current_date.year + 1
-    day = min(
-        anchor_date.day,
-        monthrange(year, anchor_date.month)[1],
-    )
-    return date(year, anchor_date.month, day)
-
-
 @router.post(
     "/",
     response_model=RecurringTransactionResponse,
@@ -125,9 +98,11 @@ def next_occurrence(
 )
 def create_recurring_transaction(
     data: RecurringTransactionCreate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     recurrence = RecurringTransactionModel(
+        user_id=current_user.id,
         type=data.type,
         description=data.description.strip(),
         amount=data.amount,
@@ -148,9 +123,12 @@ def create_recurring_transaction(
 @router.get("/", response_model=list[RecurringTransactionResponse])
 def list_recurring_transactions(
     active: bool | None = None,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    query = db.query(RecurringTransactionModel)
+    query = db.query(RecurringTransactionModel).filter(
+        RecurringTransactionModel.user_id == current_user.id
+    )
 
     if active is not None:
         query = query.filter(RecurringTransactionModel.active == active)
@@ -167,9 +145,17 @@ def list_recurring_transactions(
 )
 def get_recurring_transaction(
     recurrence_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    recurrence = db.get(RecurringTransactionModel, recurrence_id)
+    recurrence = (
+        db.query(RecurringTransactionModel)
+        .filter(
+            RecurringTransactionModel.id == recurrence_id,
+            RecurringTransactionModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if recurrence is None:
         raise HTTPException(
@@ -187,9 +173,17 @@ def get_recurring_transaction(
 def update_recurring_transaction(
     recurrence_id: str,
     data: RecurringTransactionUpdate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    recurrence = db.get(RecurringTransactionModel, recurrence_id)
+    recurrence = (
+        db.query(RecurringTransactionModel)
+        .filter(
+            RecurringTransactionModel.id == recurrence_id,
+            RecurringTransactionModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if recurrence is None:
         raise HTTPException(
@@ -235,9 +229,17 @@ def update_recurring_transaction(
 @router.delete("/{recurrence_id}", status_code=204)
 def delete_recurring_transaction(
     recurrence_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    recurrence = db.get(RecurringTransactionModel, recurrence_id)
+    recurrence = (
+        db.query(RecurringTransactionModel)
+        .filter(
+            RecurringTransactionModel.id == recurrence_id,
+            RecurringTransactionModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if recurrence is None:
         raise HTTPException(
@@ -248,7 +250,8 @@ def delete_recurring_transaction(
     # Mantém os lançamentos históricos e remove apenas o vínculo
     # com a programação que será excluída.
     db.query(TransactionModel).filter(
-        TransactionModel.recurring_transaction_id == recurrence_id
+        TransactionModel.recurring_transaction_id == recurrence_id,
+        TransactionModel.user_id == current_user.id,
     ).update(
         {
             "recurring_transaction_id": None,
@@ -270,96 +273,13 @@ def delete_recurring_transaction(
 def process_due_recurrences(
     as_of: date | None = None,
     recurrence_id: str | None = None,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Processa todas as ocorrências vencidas até a data informada.
-    A data pode ser fornecida para testes e processamento retroativo.
-    """
-    reference_date = as_of or date.today()
-
-    query = db.query(RecurringTransactionModel).filter(
-        RecurringTransactionModel.active.is_(True),
-        RecurringTransactionModel.next_run_date <= reference_date,
+    """Processa somente as recorrências da conta autenticada."""
+    return process_due_recurrences_service(
+        as_of=as_of,
+        recurrence_id=recurrence_id,
+        db=db,
+        user_id=current_user.id,
     )
-
-    if recurrence_id is not None:
-        query = query.filter(
-            RecurringTransactionModel.id == recurrence_id
-        )
-
-    recurrences = (
-        query
-        .order_by(RecurringTransactionModel.next_run_date.asc())
-        .with_for_update()
-        .all()
-    )
-
-    transactions_created = 0
-    recurrences_processed = 0
-
-    try:
-        for recurrence in recurrences:
-            recurrences_processed += 1
-
-            while (
-                recurrence.active
-                and recurrence.next_run_date <= reference_date
-            ):
-                occurrence_date = recurrence.next_run_date
-
-                if (
-                    recurrence.end_date is not None
-                    and occurrence_date > recurrence.end_date
-                ):
-                    recurrence.active = False
-                    break
-
-                existing = (
-                    db.query(TransactionModel.id)
-                    .filter(
-                        TransactionModel.recurring_transaction_id
-                        == recurrence.id,
-                        TransactionModel.recurrence_date
-                        == occurrence_date,
-                    )
-                    .first()
-                )
-
-                if existing is None:
-                    transaction = TransactionModel(
-                        type=recurrence.type,
-                        description=recurrence.description,
-                        amount=recurrence.amount,
-                        category=recurrence.category,
-                        transaction_date=occurrence_date,
-                        recurring_transaction_id=recurrence.id,
-                        recurrence_date=occurrence_date,
-                    )
-                    db.add(transaction)
-                    transactions_created += 1
-
-                following_date = next_occurrence(
-                    occurrence_date,
-                    recurrence.frequency,
-                    recurrence.start_date,
-                )
-                recurrence.next_run_date = following_date
-
-                if (
-                    recurrence.end_date is not None
-                    and following_date > recurrence.end_date
-                ):
-                    recurrence.active = False
-
-        db.commit()
-
-    except Exception:
-        db.rollback()
-        raise
-
-    return {
-        "processed_date": reference_date,
-        "recurrences_processed": recurrences_processed,
-        "transactions_created": transactions_created,
-    }

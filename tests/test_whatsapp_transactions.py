@@ -128,6 +128,7 @@ def test_process_incoming_message_creates_transaction(
     with SessionLocal() as db:
         result = process_incoming_message(
             db,
+            user_id="default",
             message_id=message_id,
             sender="5511999999999",
             message_type="text",
@@ -152,6 +153,7 @@ def test_process_incoming_message_ignores_regular_text(
     with SessionLocal() as db:
         result = process_incoming_message(
             db,
+            user_id="default",
             message_id=message_id,
             sender="5511999999999",
             message_type="text",
@@ -176,6 +178,7 @@ def test_process_incoming_message_does_not_duplicate_transaction(
     with SessionLocal() as db:
         first_result = process_incoming_message(
             db,
+            user_id="default",
             message_id=message_id,
             sender="5511999999999",
             message_type="text",
@@ -184,6 +187,7 @@ def test_process_incoming_message_does_not_duplicate_transaction(
 
         second_result = process_incoming_message(
             db,
+            user_id="default",
             message_id=message_id,
             sender="5511999999999",
             message_type="text",

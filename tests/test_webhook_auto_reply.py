@@ -27,6 +27,14 @@ def send_signed_message(
         allowed_senders,
     )
 
+    # Simula um telefone autorizado associado a um usuário ativo.
+    monkeypatch.setattr(
+        "app.api.routes.webhook.resolve_user_for_sender",
+        lambda db, sender: SimpleNamespace(
+            id="default", is_active=True
+        ),
+    )
+
     payload = {
         "object": "whatsapp_business_account",
         "entry": [
@@ -258,7 +266,7 @@ def test_auto_reply_financial_summary_command(monkeypatch):
 
     queries = []
 
-    def fake_build_reply(db, query_type):
+    def fake_build_reply(db, user_id, query_type):
         queries.append(query_type)
         return "Resumo financeiro — Outubro de 2026"
 
@@ -306,7 +314,7 @@ def test_auto_reply_expense_query_command(monkeypatch):
 
     queries = []
 
-    def fake_build_reply(db, query_type):
+    def fake_build_reply(db, user_id, query_type):
         queries.append(query_type)
         return "Gastos do mês — Total de despesas: R$ 150,00"
 

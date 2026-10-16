@@ -19,12 +19,96 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 
 
+class UserModel(Base):
+    __tablename__ = "users"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "whatsapp_number",
+            name="uq_users_whatsapp_number",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    display_name: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+    whatsapp_number: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class DashboardAccessTokenModel(Base):
+    __tablename__ = "dashboard_access_tokens"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "token_hash",
+            name="uq_dashboard_access_tokens_token_hash",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_dashboard_access_tokens_user_id_users",
+        ),
+        nullable=False,
+    )
+    token_hash: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+
 class TaskModel(Base):
     __tablename__ = "tasks"
 
     id: Mapped[str] = mapped_column(
         String(36),
         primary_key=True,
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_tasks_user_id_users",
+        ),
+        nullable=False,
+        default="default",
     )
     title: Mapped[str] = mapped_column(
         String(200),
@@ -57,6 +141,16 @@ class TransactionModel(Base):
         String(36),
         primary_key=True,
         default=lambda: str(uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_transactions_user_id_users",
+        ),
+        nullable=False,
+        default="default",
     )
     type: Mapped[str] = mapped_column(
         String(10),
@@ -96,6 +190,16 @@ class RecurringTransactionModel(Base):
         String(36),
         primary_key=True,
         default=lambda: str(uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_recurring_transactions_user_id_users",
+        ),
+        nullable=False,
+        default="default",
     )
     type: Mapped[str] = mapped_column(
         String(10),
@@ -146,10 +250,11 @@ class BudgetModel(Base):
 
     __table_args__ = (
         UniqueConstraint(
+            "user_id",
             "category",
             "year",
             "month",
-            name="uq_budget_category_year_month",
+            name="uq_budget_user_category_year_month",
         ),
     )
 
@@ -157,6 +262,16 @@ class BudgetModel(Base):
         String(36),
         primary_key=True,
         default=lambda: str(uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_budgets_user_id_users",
+        ),
+        nullable=False,
+        default="default",
     )
     category: Mapped[str] = mapped_column(
         String(50),
@@ -182,6 +297,16 @@ class WhatsAppMessageModel(Base):
     message_id: Mapped[str] = mapped_column(
         String(255),
         primary_key=True,
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_whatsapp_messages_user_id_users",
+        ),
+        nullable=False,
+        default="default",
     )
     sender: Mapped[str] = mapped_column(
         String(30),
@@ -215,10 +340,27 @@ class WhatsAppMessageModel(Base):
 class FinancialProfileModel(Base):
     __tablename__ = "financial_profile"
 
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            name="uq_financial_profile_user_id",
+        ),
+    )
+
     # Registro único do perfil padrão do usuário.
     id: Mapped[str] = mapped_column(
         String(36),
         primary_key=True,
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_financial_profile_user_id_users",
+        ),
+        nullable=False,
+        default="default",
     )
     emergency_reserve_balance: Mapped[Decimal] = mapped_column(
         Numeric(12, 2),
@@ -255,6 +397,16 @@ class FinancialGoalModel(Base):
         String(36),
         primary_key=True,
         default=lambda: str(uuid4()),
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+            name="fk_financial_goals_user_id_users",
+        ),
+        nullable=False,
+        default="default",
     )
     name: Mapped[str] = mapped_column(
         String(100),

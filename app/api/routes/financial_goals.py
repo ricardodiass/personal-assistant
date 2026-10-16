@@ -7,8 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models import FinancialContributionModel, FinancialGoalModel
+from app.models import (
+    FinancialContributionModel,
+    FinancialGoalModel,
+    UserModel,
+)
 
 
 router = APIRouter(
@@ -128,9 +133,13 @@ def serialize_goal(
 @router.post("", response_model=FinancialGoalResponse, status_code=201)
 def create_financial_goal(
     data: FinancialGoalCreate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    goal = FinancialGoalModel(**data.model_dump())
+    goal = FinancialGoalModel(
+        user_id=current_user.id,
+        **data.model_dump(),
+    )
     db.add(goal)
     db.commit()
     db.refresh(goal)
@@ -140,10 +149,12 @@ def create_financial_goal(
 
 @router.get("", response_model=list[FinancialGoalResponse])
 def list_financial_goals(
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     goals = (
         db.query(FinancialGoalModel)
+        .filter(FinancialGoalModel.user_id == current_user.id)
         .order_by(FinancialGoalModel.created_at.desc())
         .all()
     )
@@ -153,9 +164,17 @@ def list_financial_goals(
 @router.get("/{goal_id}", response_model=FinancialGoalResponse)
 def get_financial_goal(
     goal_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    goal = db.get(FinancialGoalModel, goal_id)
+    goal = (
+        db.query(FinancialGoalModel)
+        .filter(
+            FinancialGoalModel.id == goal_id,
+            FinancialGoalModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if goal is None:
         raise HTTPException(status_code=404, detail="Meta não encontrada.")
@@ -167,9 +186,17 @@ def get_financial_goal(
 def update_financial_goal(
     goal_id: str,
     data: FinancialGoalUpdate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    goal = db.get(FinancialGoalModel, goal_id)
+    goal = (
+        db.query(FinancialGoalModel)
+        .filter(
+            FinancialGoalModel.id == goal_id,
+            FinancialGoalModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if goal is None:
         raise HTTPException(status_code=404, detail="Meta não encontrada.")
@@ -186,9 +213,17 @@ def update_financial_goal(
 @router.delete("/{goal_id}", status_code=204)
 def delete_financial_goal(
     goal_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    goal = db.get(FinancialGoalModel, goal_id)
+    goal = (
+        db.query(FinancialGoalModel)
+        .filter(
+            FinancialGoalModel.id == goal_id,
+            FinancialGoalModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if goal is None:
         raise HTTPException(status_code=404, detail="Meta não encontrada.")
@@ -206,9 +241,17 @@ def delete_financial_goal(
 def create_financial_contribution(
     goal_id: str,
     data: FinancialContributionCreate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    goal = db.get(FinancialGoalModel, goal_id)
+    goal = (
+        db.query(FinancialGoalModel)
+        .filter(
+            FinancialGoalModel.id == goal_id,
+            FinancialGoalModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if goal is None:
         raise HTTPException(status_code=404, detail="Meta não encontrada.")
@@ -231,9 +274,21 @@ def create_financial_contribution(
 def update_financial_contribution(
     contribution_id: str,
     data: FinancialContributionUpdate,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    contribution = db.get(FinancialContributionModel, contribution_id)
+    contribution = (
+        db.query(FinancialContributionModel)
+        .join(
+            FinancialGoalModel,
+            FinancialContributionModel.goal_id == FinancialGoalModel.id,
+        )
+        .filter(
+            FinancialContributionModel.id == contribution_id,
+            FinancialGoalModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if contribution is None:
         raise HTTPException(status_code=404, detail="Aporte não encontrado.")
@@ -253,9 +308,21 @@ def update_financial_contribution(
 )
 def delete_financial_contribution(
     contribution_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    contribution = db.get(FinancialContributionModel, contribution_id)
+    contribution = (
+        db.query(FinancialContributionModel)
+        .join(
+            FinancialGoalModel,
+            FinancialContributionModel.goal_id == FinancialGoalModel.id,
+        )
+        .filter(
+            FinancialContributionModel.id == contribution_id,
+            FinancialGoalModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if contribution is None:
         raise HTTPException(status_code=404, detail="Aporte não encontrado.")
@@ -271,9 +338,17 @@ def delete_financial_contribution(
 )
 def list_financial_contributions(
     goal_id: str,
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    goal = db.get(FinancialGoalModel, goal_id)
+    goal = (
+        db.query(FinancialGoalModel)
+        .filter(
+            FinancialGoalModel.id == goal_id,
+            FinancialGoalModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if goal is None:
         raise HTTPException(status_code=404, detail="Meta não encontrada.")

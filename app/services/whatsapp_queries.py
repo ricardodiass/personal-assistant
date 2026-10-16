@@ -6,7 +6,11 @@ from decimal import Decimal
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models import FinancialContributionModel, TransactionModel
+from app.models import (
+    FinancialContributionModel,
+    FinancialGoalModel,
+    TransactionModel,
+)
 
 
 MONTH_NAMES = (
@@ -70,6 +74,7 @@ def format_brl(value: Decimal | int | float | None) -> str:
 
 def get_month_totals(
     db: Session,
+    user_id: str,
     reference_date: date | None = None,
 ) -> dict:
     """Obtém receitas, despesas, aportes e saldo do mês de referência."""
@@ -91,6 +96,7 @@ def get_month_totals(
             func.sum(TransactionModel.amount),
         )
         .filter(
+            TransactionModel.user_id == user_id,
             TransactionModel.transaction_date >= start_date,
             TransactionModel.transaction_date < end_date,
         )
@@ -109,7 +115,12 @@ def get_month_totals(
 
     contributions = (
         db.query(func.sum(FinancialContributionModel.amount))
+        .join(
+            FinancialGoalModel,
+            FinancialContributionModel.goal_id == FinancialGoalModel.id,
+        )
         .filter(
+            FinancialGoalModel.user_id == user_id,
             FinancialContributionModel.contribution_date >= start_date,
             FinancialContributionModel.contribution_date < end_date,
         )
@@ -131,12 +142,13 @@ def get_month_totals(
 
 def build_financial_query_reply(
     db: Session,
+    user_id: str,
     query_type: str,
     reference_date: date | None = None,
 ) -> str:
     """Monta a resposta textual para um comando financeiro reconhecido."""
     reference_date = reference_date or date.today()
-    totals = get_month_totals(db, reference_date)
+    totals = get_month_totals(db, user_id, reference_date)
     month_label = (
         f"{MONTH_NAMES[reference_date.month - 1].capitalize()}"
         f" de {reference_date.year}"
@@ -158,6 +170,7 @@ def build_financial_query_reply(
                 func.sum(TransactionModel.amount).label("total"),
             )
             .filter(
+                TransactionModel.user_id == user_id,
                 TransactionModel.type == "despesa",
                 TransactionModel.transaction_date >= totals["start_date"],
                 TransactionModel.transaction_date < totals["end_date"],

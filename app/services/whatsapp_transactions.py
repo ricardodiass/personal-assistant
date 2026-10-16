@@ -137,6 +137,7 @@ def parse_transaction_message(text: str) -> dict | None:
 def process_incoming_message(
     db: Session,
     *,
+    user_id: str,
     message_id: str,
     sender: str,
     message_type: str,
@@ -149,10 +150,20 @@ def process_incoming_message(
     if not sender or not sender.strip():
         raise ValueError("O remetente da mensagem é obrigatório.")
 
+    if not user_id or not user_id.strip():
+        raise ValueError("O usuário da mensagem é obrigatório.")
+
     # Evita processar novamente uma mensagem já registrada.
     existing = db.get(WhatsAppMessageModel, message_id)
 
     if existing is not None:
+        if existing.user_id != user_id:
+            return {
+                "duplicate": True,
+                "status": "ignored",
+                "transaction": None,
+            }
+
         transaction = (
             db.get(TransactionModel, existing.transaction_id)
             if existing.transaction_id
@@ -174,6 +185,7 @@ def process_incoming_message(
     )
 
     record = WhatsAppMessageModel(
+        user_id=user_id,
         message_id=message_id,
         sender=sender,
         message_type=message_type,
@@ -185,6 +197,7 @@ def process_incoming_message(
 
     if parsed:
         transaction = TransactionModel(
+            user_id=user_id,
             type=parsed["type"],
             description=parsed["description"],
             amount=parsed["amount"],
@@ -209,6 +222,13 @@ def process_incoming_message(
         existing = db.get(WhatsAppMessageModel, message_id)
 
         if existing is not None:
+            if existing.user_id != user_id:
+                return {
+                    "duplicate": True,
+                    "status": "ignored",
+                    "transaction": None,
+                }
+
             transaction = (
                 db.get(TransactionModel, existing.transaction_id)
                 if existing.transaction_id

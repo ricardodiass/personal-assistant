@@ -70,7 +70,7 @@ def test_financial_replies_use_database_totals():
 
     try:
         with SessionLocal() as db:
-            before = get_month_totals(db, reference_date)
+            before = get_month_totals(db, "default", reference_date)
 
             goal = FinancialGoalModel(
                 name=f"Meta WhatsApp {uuid4().hex[:8]}",
@@ -109,7 +109,7 @@ def test_financial_replies_use_database_totals():
             contribution_ids.append(contribution.id)
             db.commit()
 
-            totals = get_month_totals(db, reference_date)
+            totals = get_month_totals(db, "default", reference_date)
 
             assert totals["income"] - before["income"] == Decimal("500.00")
             assert totals["expenses"] - before["expenses"] == Decimal("125.50")
@@ -121,6 +121,7 @@ def test_financial_replies_use_database_totals():
 
             summary = build_financial_query_reply(
                 db,
+                "default",
                 "summary",
                 reference_date,
             )
@@ -131,6 +132,7 @@ def test_financial_replies_use_database_totals():
 
             expenses_reply = build_financial_query_reply(
                 db,
+                "default",
                 "expenses",
                 reference_date,
             )

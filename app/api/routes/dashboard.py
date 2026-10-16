@@ -8,8 +8,15 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.routes.budgets import calculate_budget_status
+from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models import BudgetModel, FinancialContributionModel, TransactionModel
+from app.models import (
+    BudgetModel,
+    FinancialContributionModel,
+    FinancialGoalModel,
+    TransactionModel,
+    UserModel,
+)
 
 
 router = APIRouter(
@@ -56,6 +63,7 @@ class MonthlyDashboardResponse(BaseModel):
 def monthly_dashboard(
     year: int = Query(..., ge=2000, le=2100),
     month: int = Query(..., ge=1, le=12),
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     start_date = date(year, month, 1)
@@ -72,6 +80,7 @@ def monthly_dashboard(
             func.sum(TransactionModel.amount),
         )
         .filter(
+            TransactionModel.user_id == current_user.id,
             TransactionModel.transaction_date >= start_date,
             TransactionModel.transaction_date < end_date,
         )
@@ -90,7 +99,12 @@ def monthly_dashboard(
 
     total_aportes = (
         db.query(func.sum(FinancialContributionModel.amount))
+        .join(
+            FinancialGoalModel,
+            FinancialContributionModel.goal_id == FinancialGoalModel.id,
+        )
         .filter(
+            FinancialGoalModel.user_id == current_user.id,
             FinancialContributionModel.contribution_date >= start_date,
             FinancialContributionModel.contribution_date < end_date,
         )
@@ -107,6 +121,7 @@ def monthly_dashboard(
         )
         .filter(
             TransactionModel.type == "despesa",
+            TransactionModel.user_id == current_user.id,
             TransactionModel.transaction_date >= start_date,
             TransactionModel.transaction_date < end_date,
         )
@@ -137,6 +152,7 @@ def monthly_dashboard(
     budgets = (
         db.query(BudgetModel)
         .filter(
+            BudgetModel.user_id == current_user.id,
             BudgetModel.year == year,
             BudgetModel.month == month,
         )
@@ -194,6 +210,7 @@ class MonthlyTrendItem(BaseModel):
 def monthly_history(
     year: int = Query(..., ge=2000, le=2100),
     month: int = Query(..., ge=1, le=12),
+    current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     # Calcula o intervalo de seis meses, incluindo o mês selecionado.
@@ -238,6 +255,7 @@ def monthly_history(
             TransactionModel.amount,
         )
         .filter(
+            TransactionModel.user_id == current_user.id,
             TransactionModel.transaction_date >= start_date,
             TransactionModel.transaction_date < end_date,
         )
@@ -259,7 +277,12 @@ def monthly_history(
             FinancialContributionModel.contribution_date,
             FinancialContributionModel.amount,
         )
+        .join(
+            FinancialGoalModel,
+            FinancialContributionModel.goal_id == FinancialGoalModel.id,
+        )
         .filter(
+            FinancialGoalModel.user_id == current_user.id,
             FinancialContributionModel.contribution_date >= start_date,
             FinancialContributionModel.contribution_date < end_date,
         )

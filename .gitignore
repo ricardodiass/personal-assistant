@@ -4,3 +4,6 @@ __pycache__/
 .env
 .pytest_cache/
 logs/
+
+# Backups locais do banco de dados
+backup_personal_assistant_*.dump
