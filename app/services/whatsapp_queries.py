@@ -13,9 +13,18 @@ from app.models import (
 )
 
 MONTH_NAMES = (
-    "janeiro", "fevereiro", "março", "abril",
-    "maio", "junho", "julho", "agosto",
-    "setembro", "outubro", "novembro", "dezembro",
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
 )
 
 SUMMARY_COMMANDS = {
@@ -33,6 +42,11 @@ EXPENSE_COMMANDS = {
     "despesas",
     "despesas do mes",
     "despesas do mes atual",
+}
+
+PREVIOUS_MONTH_EXPENSE_COMMANDS = {
+    "gastos do mes passado",
+    "despesas do mes passado",
 }
 
 
@@ -54,6 +68,9 @@ def parse_financial_query(text: str | None) -> str | None:
     if command in SUMMARY_COMMANDS:
         return "summary"
 
+    if command in PREVIOUS_MONTH_EXPENSE_COMMANDS:
+        return "expenses_previous_month"
+
     if command in EXPENSE_COMMANDS:
         return "expenses"
 
@@ -61,13 +78,10 @@ def parse_financial_query(text: str | None) -> str | None:
 
 
 def format_brl(value: Decimal | float | None) -> str:
+    """Formata um valor monetário em reais brasileiros."""
     amount = Decimal(str(value or 0))
     formatted = f"{amount:,.2f}"
-    formatted = (
-        formatted.replace(",", "X")
-        .replace(".", ",")
-        .replace("X", ".")
-    )
+    formatted = formatted.replace(",", "X").replace(".", ",").replace("X", ".")
     return f"R$ {formatted}"
 
 
@@ -112,20 +126,14 @@ def get_month_totals(
         elif transaction_type == "despesa":
             expenses = total or Decimal("0.00")
 
-    contributions = (
-        db.query(func.sum(FinancialContributionModel.amount))
-        .join(
-            FinancialGoalModel,
-            FinancialContributionModel.goal_id == FinancialGoalModel.id,
-        )
-        .filter(
-            FinancialGoalModel.user_id == user_id,
-            FinancialContributionModel.contribution_date >= start_date,
-            FinancialContributionModel.contribution_date < end_date,
-        )
-        .scalar()
-        or Decimal("0.00")
-    )
+    contributions = db.query(func.sum(FinancialContributionModel.amount)).join(
+        FinancialGoalModel,
+        FinancialContributionModel.goal_id == FinancialGoalModel.id,
+    ).filter(
+        FinancialGoalModel.user_id == user_id,
+        FinancialContributionModel.contribution_date >= start_date,
+        FinancialContributionModel.contribution_date < end_date,
+    ).scalar() or Decimal("0.00")
 
     return {
         "year": reference_date.year,
@@ -139,6 +147,14 @@ def get_month_totals(
     }
 
 
+def get_previous_month_date(reference_date: date) -> date:
+    """Retorna o primeiro dia do mês anterior."""
+    if reference_date.month == 1:
+        return date(reference_date.year - 1, 12, 1)
+
+    return date(reference_date.year, reference_date.month - 1, 1)
+
+
 def build_financial_query_reply(
     db: Session,
     user_id: str,
@@ -147,10 +163,15 @@ def build_financial_query_reply(
 ) -> str:
     """Monta a resposta textual para um comando financeiro reconhecido."""
     reference_date = reference_date or date.today()
+
+    if query_type == "expenses_previous_month":
+        reference_date = get_previous_month_date(reference_date)
+        query_type = "expenses"
+
     totals = get_month_totals(db, user_id, reference_date)
+
     month_label = (
-        f"{MONTH_NAMES[reference_date.month - 1].capitalize()}"
-        f" de {reference_date.year}"
+        f"{MONTH_NAMES[reference_date.month - 1].capitalize()} de {reference_date.year}"
     )
 
     if query_type == "summary":
@@ -190,6 +211,7 @@ def build_financial_query_reply(
 
         if rows:
             lines.extend(["", "Por categoria:"])
+
             for category, total in rows[:10]:
                 lines.append(f"• {category}: {format_brl(total)}")
 

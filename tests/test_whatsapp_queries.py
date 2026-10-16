@@ -15,6 +15,7 @@ from app.services.whatsapp_queries import (
     build_financial_query_reply,
     format_brl,
     get_month_totals,
+    get_previous_month_date,
     parse_financial_query,
 )
 
@@ -50,6 +51,18 @@ def test_parse_expense_query_commands(message):
 @pytest.mark.parametrize(
     "message",
     [
+        "gastos do mês passado",
+        "GASTOS DO MES PASSADO",
+        "despesas do mês passado",
+    ],
+)
+def test_parse_previous_month_expense_commands(message):
+    assert parse_financial_query(message) == "expenses_previous_month"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
         None,
         "",
         "   ",
@@ -60,6 +73,7 @@ def test_parse_expense_query_commands(message):
 )
 def test_unrecognized_messages_are_not_queries(message):
     assert parse_financial_query(message) is None
+
 
 def test_financial_replies_use_database_totals():
     reference_date = date(2096, 7, 15)
@@ -113,10 +127,7 @@ def test_financial_replies_use_database_totals():
 
             assert totals["income"] - before["income"] == Decimal("500.00")
             assert totals["expenses"] - before["expenses"] == Decimal("125.50")
-            assert (
-                totals["contributions"] - before["contributions"]
-                == Decimal("70.00")
-            )
+            assert totals["contributions"] - before["contributions"] == Decimal("70.00")
             assert totals["balance"] - before["balance"] == Decimal("304.50")
 
             summary = build_financial_query_reply(
@@ -161,3 +172,64 @@ def test_financial_replies_use_database_totals():
                 )
             db.commit()
 
+
+@pytest.mark.parametrize(
+    ("reference_date", "expected"),
+    [
+        (date(2096, 7, 15), date(2096, 6, 1)),
+        (date(2096, 1, 15), date(2095, 12, 1)),
+    ],
+)
+def test_get_previous_month_date(reference_date, expected):
+    assert get_previous_month_date(reference_date) == expected
+
+
+def test_previous_month_expenses_reply_uses_previous_month():
+    reference_date = date(2096, 7, 15)
+    transaction_ids = []
+    category = f"WhatsAppPreviousMonth-{uuid4().hex[:8]}"
+
+    try:
+        with SessionLocal() as db:
+            previous_month_expense = TransactionModel(
+                type="despesa",
+                description="Despesa do mês anterior",
+                amount=Decimal("80.00"),
+                category=category,
+                transaction_date=date(2096, 6, 10),
+            )
+            current_month_expense = TransactionModel(
+                type="despesa",
+                description="Despesa do mês atual",
+                amount=Decimal("35.00"),
+                category=category,
+                transaction_date=date(2096, 7, 10),
+            )
+
+            db.add_all([previous_month_expense, current_month_expense])
+            db.flush()
+            transaction_ids.extend(
+                [previous_month_expense.id, current_month_expense.id]
+            )
+            db.commit()
+
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                "expenses_previous_month",
+                reference_date,
+            )
+
+            assert "Junho de 2096" in reply
+            assert f"{category}: R$ 80,00" in reply
+            assert f"{category}: R$ 35,00" not in reply
+
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
