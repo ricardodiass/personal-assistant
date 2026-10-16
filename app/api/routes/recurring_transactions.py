@@ -10,10 +10,8 @@ from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.models import RecurringTransactionModel, TransactionModel, UserModel
 from app.services.recurring_processing import (
-    next_occurrence,
     process_due_recurrences as process_due_recurrences_service,
 )
-
 
 router = APIRouter(
     prefix="/recurring-transactions",

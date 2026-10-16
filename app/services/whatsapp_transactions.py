@@ -1,13 +1,11 @@
 import re
-from decimal import Decimal, InvalidOperation
-
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import TransactionModel, WhatsAppMessageModel
-
 
 AMOUNT_PATTERN = (
     r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2}|\.\d{1,2})?"
@@ -46,7 +44,7 @@ def _parse_amount(value: str) -> Decimal:
     if amount.as_tuple().exponent < -2:
         raise ValueError("O valor pode ter no máximo duas casas decimais.")
 
-    if amount >= Decimal("10000000000"):
+    if amount >= Decimal(10000000000):
         raise ValueError("O valor excede o limite permitido.")
 
     return amount

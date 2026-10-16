@@ -6,7 +6,6 @@ from app.core.database import Base, SessionLocal, engine
 from app.main import app
 from app.models import TaskModel
 
-
 Base.metadata.create_all(bind=engine)
 
 client = TestClient(app)

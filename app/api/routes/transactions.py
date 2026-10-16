@@ -8,10 +8,10 @@ from typing import Literal
 from fastapi import (
     APIRouter,
     Depends,
+    File,
     HTTPException,
     Query,
     Response,
-    File,
     UploadFile,
 )
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -21,7 +21,6 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.models import TransactionModel, UserModel
-
 
 router = APIRouter(
     prefix="/transactions",
@@ -372,7 +371,7 @@ def import_transactions_csv(
                     "O valor pode ter no máximo duas casas decimais."
                 )
 
-            if amount >= Decimal("10000000000"):
+            if amount >= Decimal(10000000000):
                 raise ValueError("O valor excede o limite permitido.")
 
             key = (

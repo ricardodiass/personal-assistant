@@ -9,8 +9,7 @@ from sqlalchemy import delete, select
 from app.core.database import SessionLocal
 from app.main import app
 from app.models import RecurringTransactionModel, TransactionModel
-from app.api.routes.recurring_transactions import next_occurrence
-
+from app.services.recurring_processing import next_occurrence
 
 client = TestClient(app)
 

@@ -1,9 +1,9 @@
 import argparse
 from datetime import date
 
-from app.services.recurring_processing import process_due_recurrences
 from app.core.database import SessionLocal
 from app.models import RecurringTransactionModel
+from app.services.recurring_processing import process_due_recurrences
 
 
 def main():

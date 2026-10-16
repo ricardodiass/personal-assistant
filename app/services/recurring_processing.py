@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from app.models import RecurringTransactionModel, TransactionModel
 
-
 Frequency = Literal["diaria", "semanal", "mensal", "anual"]
 
 

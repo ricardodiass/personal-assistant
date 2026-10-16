@@ -13,7 +13,6 @@ from app.services.investment_recommendation import (
     calculate_investment_recommendation,
 )
 
-
 router = APIRouter(
     prefix="/financial-profile",
     tags=["Perfil financeiro"],

@@ -18,7 +18,6 @@ from app.models import (
     UserModel,
 )
 
-
 router = APIRouter(
     prefix="/dashboard",
     tags=["Painel financeiro"],

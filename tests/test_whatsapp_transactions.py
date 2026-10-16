@@ -6,9 +6,10 @@ from sqlalchemy import delete
 
 from app.core.database import SessionLocal
 from app.models import TransactionModel, WhatsAppMessageModel
-from app.services.whatsapp_transactions import process_incoming_message
-
-from app.services.whatsapp_transactions import parse_transaction_message
+from app.services.whatsapp_transactions import (
+    parse_transaction_message,
+    process_incoming_message,
+)
 
 
 @pytest.mark.parametrize(

@@ -10,7 +10,6 @@ from app.core.database import get_db
 from app.models import UserModel
 from app.services.dashboard_access import consume_dashboard_access_token
 
-
 router = APIRouter(tags=["Acesso ao dashboard"])
 
 

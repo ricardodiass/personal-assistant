@@ -1,7 +1,8 @@
-import pytest
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
+
+import pytest
 from sqlalchemy import delete
 
 from app.core.database import SessionLocal
@@ -14,9 +15,8 @@ from app.services.whatsapp_queries import (
     build_financial_query_reply,
     format_brl,
     get_month_totals,
+    parse_financial_query,
 )
-
-from app.services.whatsapp_queries import parse_financial_query
 
 
 @pytest.mark.parametrize(

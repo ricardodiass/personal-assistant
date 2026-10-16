@@ -5,17 +5,16 @@ Revises: 78d486e41d68
 Create Date: 2026-10-14 17:41:27.360929
 
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '842c833b6647'
-down_revision: Union[str, Sequence[str], None] = '78d486e41d68'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = '78d486e41d68'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

@@ -6,7 +6,6 @@ from app.core.database import get_db
 from app.core.settings import settings
 from app.models import UserModel
 
-
 SESSION_COOKIE_NAME = "dashboard_session"
 SESSION_SALT = "personal-assistant-dashboard-session-v1"
 

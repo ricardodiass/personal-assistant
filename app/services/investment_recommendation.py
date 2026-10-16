@@ -1,5 +1,4 @@
-from decimal import Decimal, ROUND_HALF_UP
-
+from decimal import ROUND_HALF_UP, Decimal
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -116,7 +115,7 @@ def calculate_investment_recommendation(
     else:
         sustainable_base = min(usable_balance, average_surplus)
         suggested_investment = money(
-            sustainable_base * investment_rate_percent / Decimal("100")
+            sustainable_base * investment_rate_percent / Decimal(100)
         )
 
         if suggested_investment > ZERO:

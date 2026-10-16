@@ -15,7 +15,6 @@ from app.models import (
     UserModel,
 )
 
-
 router = APIRouter(
     prefix="/financial-goals",
     tags=["Metas financeiras"],
@@ -111,7 +110,7 @@ def serialize_goal(
     total = get_total_contributed(db, goal.id)
     remaining = max(goal.target_amount - total, Decimal("0.00"))
     progress = min(
-        (total / goal.target_amount * Decimal("100")).quantize(
+        (total / goal.target_amount * Decimal(100)).quantize(
             Decimal("0.01")
         ),
         Decimal("100.00"),

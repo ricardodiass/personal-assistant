@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import update
@@ -24,7 +24,7 @@ def create_dashboard_access_token(
 
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     record = DashboardAccessTokenModel(
         id=str(uuid4()),
@@ -55,7 +55,7 @@ def consume_dashboard_access_token(
         return None
 
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     statement = (
         update(DashboardAccessTokenModel)

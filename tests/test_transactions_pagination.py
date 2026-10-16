@@ -8,7 +8,6 @@ from app.core.database import SessionLocal
 from app.main import app
 from app.models import TransactionModel
 
-
 client = TestClient(app)
 
 

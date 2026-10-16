@@ -1,5 +1,5 @@
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import delete
@@ -61,7 +61,7 @@ def test_dashboard_token_is_stored_as_hash_and_consumed_once(
             .one()
         )
         assert record.used_at is None
-        assert record.expires_at > datetime.now(timezone.utc)
+        assert record.expires_at > datetime.now(UTC)
 
     with SessionLocal() as db:
         user_id = consume_dashboard_access_token(db, raw_token)
@@ -87,7 +87,7 @@ def test_expired_dashboard_token_is_rejected(
             )
             .one()
         )
-        record.expires_at = datetime.now(timezone.utc) - timedelta(
+        record.expires_at = datetime.now(UTC) - timedelta(
             minutes=1
         )
         db.commit()
@@ -153,6 +153,7 @@ def test_access_link_requires_confirmation_and_cannot_be_reused(
 
 def test_access_page_escapes_script_in_token_parameter():
     from fastapi.testclient import TestClient
+
     from app.main import app
 
     client = TestClient(app)

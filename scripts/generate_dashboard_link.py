@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
-from pathlib import Path
 import sys
 import webbrowser
+from datetime import UTC, datetime
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -17,7 +17,7 @@ def main() -> None:
     # Confirma que a autenticação está configurada.
     get_session_serializer()
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     with SessionLocal() as db:
         user = db.get(UserModel, "default")

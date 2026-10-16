@@ -24,7 +24,6 @@ from app.services.whatsapp import (
     send_text_message,
 )
 
-
 router = APIRouter(
     prefix="/budgets",
     tags=["Orçamentos mensais"],
@@ -69,14 +68,14 @@ def calculate_budget_status(
     total_despesas: Decimal,
 ) -> dict:
     percentual = (
-        total_despesas / monthly_limit * Decimal("100")
+        total_despesas / monthly_limit * Decimal(100)
     ).quantize(Decimal("0.01"))
 
     if total_despesas > monthly_limit:
         status = "limite_ultrapassado"
     elif total_despesas == monthly_limit:
         status = "limite_atingido"
-    elif percentual >= Decimal("80"):
+    elif percentual >= Decimal(80):
         status = "alerta"
     else:
         status = "normal"
