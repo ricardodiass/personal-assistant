@@ -15,12 +15,11 @@ from app.services.whatsapp import (
     WhatsAppConfigurationError,
     send_text_message,
 )
-from app.services.whatsapp_transactions import process_incoming_message
 from app.services.whatsapp_queries import (
     build_financial_query_reply,
     parse_financial_query,
 )
-
+from app.services.whatsapp_transactions import process_incoming_message
 
 logger = logging.getLogger(__name__)
 

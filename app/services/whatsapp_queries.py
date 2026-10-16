@@ -12,7 +12,6 @@ from app.models import (
     TransactionModel,
 )
 
-
 MONTH_NAMES = (
     "janeiro", "fevereiro", "março", "abril",
     "maio", "junho", "julho", "agosto",
@@ -61,7 +60,7 @@ def parse_financial_query(text: str | None) -> str | None:
     return None
 
 
-def format_brl(value: Decimal | int | float | None) -> str:
+def format_brl(value: Decimal | float | None) -> str:
     amount = Decimal(str(value or 0))
     formatted = f"{amount:,.2f}"
     formatted = (
