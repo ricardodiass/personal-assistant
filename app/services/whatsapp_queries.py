@@ -49,6 +49,12 @@ PREVIOUS_MONTH_EXPENSE_COMMANDS = {
     "despesas do mes passado",
 }
 
+CATEGORY_EXPENSE_QUERY_PATTERNS = (
+    re.compile(r"^quanto gastei com (.+)$"),
+    re.compile(r"^gastos com (.+)$"),
+    re.compile(r"^despesas com (.+)$"),
+)
+
 
 def normalize_command(text: str) -> str:
     """Normaliza acentos, maiúsculas e pontuação de um comando."""
@@ -70,6 +76,13 @@ def parse_financial_query(text: str | None) -> str | None:
 
     if command in PREVIOUS_MONTH_EXPENSE_COMMANDS:
         return "expenses_previous_month"
+
+    for pattern in CATEGORY_EXPENSE_QUERY_PATTERNS:
+        match = pattern.fullmatch(command)
+        if match:
+            category = match.group(1).strip()
+            if category:
+                return f"expenses_category:{category}"
 
     if command in EXPENSE_COMMANDS:
         return "expenses"
@@ -163,6 +176,11 @@ def build_financial_query_reply(
 ) -> str:
     """Monta a resposta textual para um comando financeiro reconhecido."""
     reference_date = reference_date or date.today()
+    requested_category = None
+
+    if query_type.startswith("expenses_category:"):
+        requested_category = query_type.partition(":")[2]
+        query_type = "expenses_category"
 
     if query_type == "expenses_previous_month":
         reference_date = get_previous_month_date(reference_date)
@@ -173,6 +191,42 @@ def build_financial_query_reply(
     month_label = (
         f"{MONTH_NAMES[reference_date.month - 1].capitalize()} de {reference_date.year}"
     )
+
+    if query_type == "expenses_category":
+        rows = (
+            db.query(
+                TransactionModel.category,
+                func.sum(TransactionModel.amount).label("total"),
+            )
+            .filter(
+                TransactionModel.user_id == user_id,
+                TransactionModel.type == "despesa",
+                TransactionModel.transaction_date >= totals["start_date"],
+                TransactionModel.transaction_date < totals["end_date"],
+            )
+            .group_by(TransactionModel.category)
+            .all()
+        )
+
+        matching_category = next(
+            (
+                (category, total)
+                for category, total in rows
+                if normalize_command(category) == requested_category
+            ),
+            None,
+        )
+
+        if matching_category is None:
+            return (
+                f"Não encontrei despesas da categoria "
+                f"'{requested_category}' em {month_label}."
+            )
+
+        category, total = matching_category
+        return (
+            f"💸 Gastos com {category} — {month_label}\\n\\nTotal: {format_brl(total)}"
+        )
 
     if query_type == "summary":
         return (

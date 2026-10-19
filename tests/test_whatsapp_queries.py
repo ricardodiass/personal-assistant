@@ -61,6 +61,18 @@ def test_parse_previous_month_expense_commands(message):
 
 
 @pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Quanto gastei com alimentação?", "expenses_category:alimentacao"),
+        ("Gastos com Transporte", "expenses_category:transporte"),
+        ("despesas com MORADIA", "expenses_category:moradia"),
+    ],
+)
+def test_parse_category_expense_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+@pytest.mark.parametrize(
     "message",
     [
         None,
@@ -223,6 +235,79 @@ def test_previous_month_expenses_reply_uses_previous_month():
             assert "Junho de 2096" in reply
             assert f"{category}: R$ 80,00" in reply
             assert f"{category}: R$ 35,00" not in reply
+
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
+
+
+def test_category_expense_reply_only_sums_requested_category():
+    reference_date = date(2096, 7, 15)
+    transaction_ids = []
+    other_category = f"Transporte-{uuid4().hex[:8]}"
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Mercado de teste",
+                    amount=Decimal("40.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 5),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Restaurante de teste",
+                    amount=Decimal("22.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 10),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Transporte de teste",
+                    amount=Decimal("30.00"),
+                    category=other_category,
+                    transaction_date=date(2096, 7, 11),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="receita",
+                    description="Receita de teste",
+                    amount=Decimal("200.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 12),
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(transaction.id for transaction in transactions)
+            db.commit()
+
+            query_type = parse_financial_query("Quanto gastei com alimentação?")
+            assert query_type == "expenses_category:alimentacao"
+
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Gastos com Alimentação — Julho de 2096" in reply
+            assert "Total: R$ 62,00" in reply
+            assert other_category not in reply
+            assert "R$ 200,00" not in reply
 
     finally:
         with SessionLocal() as db:
