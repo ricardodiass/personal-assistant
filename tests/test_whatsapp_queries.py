@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -422,6 +422,106 @@ def test_previous_month_category_expenses_handles_january_year_rollover():
             assert "Gastos com Alimentação — Dezembro de 2095" in reply
             assert "Total: R$ 95,00" in reply
             assert "R$ 18,00" not in reply
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("gastos desta semana", "expenses_this_week"),
+        ("Despesas desta semana!", "expenses_this_week"),
+        ("gastos da semana", "expenses_this_week"),
+        ("despesas da semana", "expenses_this_week"),
+    ],
+)
+def test_parse_this_week_expense_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_this_week_expenses_reply_only_includes_expenses_in_week():
+    reference_date = date(2096, 7, 15)
+    start_date = reference_date - timedelta(days=reference_date.weekday())
+    end_date = start_date + timedelta(days=7)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    type="despesa",
+                    description="Mercado no início da semana",
+                    amount=Decimal("40.00"),
+                    category="Alimentação",
+                    transaction_date=start_date,
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Almoço durante a semana",
+                    amount=Decimal("12.00"),
+                    category="Alimentação",
+                    transaction_date=reference_date,
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Transporte durante a semana",
+                    amount=Decimal("30.00"),
+                    category="Transporte",
+                    transaction_date=end_date - timedelta(days=1),
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Despesa anterior à semana",
+                    amount=Decimal("90.00"),
+                    category="Fora do período",
+                    transaction_date=start_date - timedelta(days=1),
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Despesa após a semana",
+                    amount=Decimal("70.00"),
+                    category="Fora do período",
+                    transaction_date=end_date,
+                ),
+                TransactionModel(
+                    type="receita",
+                    description="Receita durante a semana",
+                    amount=Decimal("100.00"),
+                    category="Receita de teste",
+                    transaction_date=reference_date,
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(transaction.id for transaction in transactions)
+            db.commit()
+
+            query_type = parse_financial_query("gastos desta semana")
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Gastos da semana" in reply
+            assert "Total de despesas: R$ 82,00" in reply
+            assert "Alimentação: R$ 52,00" in reply
+            assert "Transporte: R$ 30,00" in reply
+            assert "Fora do período" not in reply
+            assert "R$ 90,00" not in reply
+            assert "R$ 70,00" not in reply
+            assert "R$ 100,00" not in reply
+            assert "\n" in reply
+
     finally:
         with SessionLocal() as db:
             if transaction_ids:

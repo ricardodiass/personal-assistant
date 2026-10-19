@@ -1,6 +1,6 @@
 import re
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func
@@ -49,6 +49,13 @@ PREVIOUS_MONTH_EXPENSE_COMMANDS = {
     "despesas do mes passado",
 }
 
+THIS_WEEK_EXPENSE_COMMANDS = {
+    "gastos desta semana",
+    "despesas desta semana",
+    "gastos da semana",
+    "despesas da semana",
+}
+
 CATEGORY_EXPENSE_QUERY_PATTERNS = (
     re.compile(r"^quanto gastei com (.+)$"),
     re.compile(r"^gastos com (.+)$"),
@@ -76,6 +83,9 @@ def parse_financial_query(text: str | None) -> str | None:
 
     if command in PREVIOUS_MONTH_EXPENSE_COMMANDS:
         return "expenses_previous_month"
+
+    if command in THIS_WEEK_EXPENSE_COMMANDS:
+        return "expenses_this_week"
 
     previous_month_category = command.endswith(" no mes passado")
     category_command = (
@@ -198,6 +208,56 @@ def build_financial_query_reply(
         reference_date = get_previous_month_date(reference_date)
         if query_type == "expenses_previous_month":
             query_type = "expenses"
+
+    if query_type == "expenses_this_week":
+        start_date = reference_date - timedelta(days=reference_date.weekday())
+        end_date = start_date + timedelta(days=7)
+
+        rows = (
+            db.query(
+                TransactionModel.category,
+                func.sum(TransactionModel.amount).label("total"),
+            )
+            .filter(
+                TransactionModel.user_id == user_id,
+                TransactionModel.type == "despesa",
+                TransactionModel.transaction_date >= start_date,
+                TransactionModel.transaction_date < end_date,
+            )
+            .group_by(TransactionModel.category)
+            .order_by(
+                func.sum(TransactionModel.amount).desc(),
+                TransactionModel.category.asc(),
+            )
+            .all()
+        )
+
+        total_expenses = sum(
+            (total or Decimal("0.00") for _, total in rows),
+            Decimal("0.00"),
+        )
+        last_day = end_date - timedelta(days=1)
+        week_label = (
+            f"{start_date.strftime('%d/%m/%Y')} a {last_day.strftime('%d/%m/%Y')}"
+        )
+
+        lines = [
+            f"💸 Gastos da semana ({week_label})",
+            "",
+            f"Total de despesas: {format_brl(total_expenses)}",
+        ]
+
+        if rows:
+            lines.extend(["", "Por categoria:"])
+            for category, total in rows[:10]:
+                lines.append(f"• {category}: {format_brl(total)}")
+
+            if len(rows) > 10:
+                lines.append("• Demais categorias: consulte o painel.")
+        else:
+            lines.extend(["", "Nenhuma despesa registrada nesta semana."])
+
+        return "\n".join(lines)
 
     totals = get_month_totals(db, user_id, reference_date)
 
