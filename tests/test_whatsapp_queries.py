@@ -696,3 +696,91 @@ def test_yesterday_expenses_reply_handles_year_boundary():
                     )
                 )
             db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (
+            "Quanto gastei com alimentação hoje?",
+            "expenses_category_today:alimentacao",
+        ),
+        (
+            "Gastos com Transporte ontem",
+            "expenses_category_yesterday:transporte",
+        ),
+    ],
+)
+def test_parse_category_today_and_yesterday_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_category_expense_replies_use_requested_day():
+    reference_date = date(2096, 7, 15)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Alimentação hoje",
+                    amount=Decimal("40.00"),
+                    category="Alimentação",
+                    transaction_date=reference_date,
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Alimentação ontem",
+                    amount=Decimal("12.00"),
+                    category="Alimentação",
+                    transaction_date=reference_date - timedelta(days=1),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Alimentação amanhã",
+                    amount=Decimal("99.00"),
+                    category="Alimentação",
+                    transaction_date=reference_date + timedelta(days=1),
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(transaction.id for transaction in transactions)
+            db.commit()
+
+            today_query = parse_financial_query("Quanto gastei com alimentação hoje?")
+            today_reply = build_financial_query_reply(
+                db, "default", today_query, reference_date
+            )
+
+            yesterday_query = parse_financial_query(
+                "Quanto gastei com alimentação ontem?"
+            )
+            yesterday_reply = build_financial_query_reply(
+                db, "default", yesterday_query, reference_date
+            )
+
+            assert "Gastos com Alimentação hoje (15/07/2096)" in today_reply
+            assert "Total: R$ 40,00" in today_reply
+            assert "R$ 12,00" not in today_reply
+            assert "R$ 99,00" not in today_reply
+
+            assert "Gastos com Alimentação ontem (14/07/2096)" in yesterday_reply
+            assert "Total: R$ 12,00" in yesterday_reply
+            assert "R$ 40,00" not in yesterday_reply
+            assert "R$ 99,00" not in yesterday_reply
+
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()

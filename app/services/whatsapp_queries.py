@@ -109,18 +109,30 @@ def parse_financial_query(text: str | None) -> str | None:
     if command in THIS_WEEK_EXPENSE_COMMANDS:
         return "expenses_this_week"
 
-    previous_month_category = command.endswith(" no mes passado")
-    category_command = (
-        command.removesuffix(" no mes passado") if previous_month_category else command
-    )
+    category_period = None
+    category_command = command
+
+    for suffix, period in (
+        (" no mes passado", "previous_month"),
+        (" hoje", "today"),
+        (" ontem", "yesterday"),
+    ):
+        if command.endswith(suffix):
+            category_period = period
+            category_command = command.removesuffix(suffix)
+            break
 
     for pattern in CATEGORY_EXPENSE_QUERY_PATTERNS:
         match = pattern.fullmatch(category_command)
         if match:
             category = match.group(1).strip()
             if category:
-                if previous_month_category:
+                if category_period == "previous_month":
                     return f"expenses_category_previous_month:{category}"
+                if category_period == "today":
+                    return f"expenses_category_today:{category}"
+                if category_period == "yesterday":
+                    return f"expenses_category_yesterday:{category}"
                 return f"expenses_category:{category}"
 
     if command in EXPENSE_COMMANDS:
@@ -215,16 +227,18 @@ def build_financial_query_reply(
 ) -> str:
     """Monta a resposta textual para um comando financeiro reconhecido."""
     reference_date = reference_date or date.today()
-    is_yesterday = query_type == "expenses_yesterday"
-
-    if is_yesterday:
-        reference_date -= timedelta(days=1)
-        query_type = "expenses_today"
-
     requested_category = None
     category_previous_month = False
+    is_yesterday = query_type == "expenses_yesterday"
 
-    if query_type.startswith("expenses_category_previous_month:"):
+    if query_type.startswith("expenses_category_yesterday:"):
+        requested_category = query_type.partition(":")[2]
+        query_type = "expenses_category_today"
+        is_yesterday = True
+    elif query_type.startswith("expenses_category_today:"):
+        requested_category = query_type.partition(":")[2]
+        query_type = "expenses_category_today"
+    elif query_type.startswith("expenses_category_previous_month:"):
         requested_category = query_type.partition(":")[2]
         query_type = "expenses_category"
         category_previous_month = True
@@ -232,12 +246,20 @@ def build_financial_query_reply(
         requested_category = query_type.partition(":")[2]
         query_type = "expenses_category"
 
+    if is_yesterday:
+        reference_date -= timedelta(days=1)
+        if query_type == "expenses_yesterday":
+            query_type = "expenses_today"
+
     if query_type == "expenses_previous_month" or category_previous_month:
         reference_date = get_previous_month_date(reference_date)
         if query_type == "expenses_previous_month":
             query_type = "expenses"
 
-    if query_type == "expenses_today":
+    if query_type in {"expenses_today", "expenses_category_today"}:
+        day_label = reference_date.strftime("%d/%m/%Y")
+        period_label = "ontem" if is_yesterday else "hoje"
+
         rows = (
             db.query(
                 TransactionModel.category,
@@ -256,12 +278,32 @@ def build_financial_query_reply(
             .all()
         )
 
+        if query_type == "expenses_category_today":
+            matching_category = next(
+                (
+                    (category, total)
+                    for category, total in rows
+                    if normalize_command(category) == requested_category
+                ),
+                None,
+            )
+
+            if matching_category is None:
+                return (
+                    f"Não encontrei despesas da categoria "
+                    f"'{requested_category}' em {period_label} ({day_label})."
+                )
+
+            category, total = matching_category
+            return (
+                f"💸 Gastos com {category} {period_label} ({day_label})\\n\\n"
+                f"Total: {format_brl(total)}"
+            )
+
         total_expenses = sum(
             (total or Decimal("0.00") for _, total in rows),
             Decimal("0.00"),
         )
-        day_label = reference_date.strftime("%d/%m/%Y")
-        period_label = "ontem" if is_yesterday else "hoje"
 
         lines = [
             f"💸 Gastos de {period_label} ({day_label})",
