@@ -20,51 +20,55 @@ def test_transactions_and_dashboard_are_isolated_by_user(monkeypatch):
 
     try:
         with SessionLocal() as db:
-            db.add_all([
-                UserModel(
-                    id=user_a,
-                    display_name="Teste isolamento A",
-                    whatsapp_number=None,
-                    is_active=True,
-                ),
-                UserModel(
-                    id=user_b,
-                    display_name="Teste isolamento B",
-                    whatsapp_number=None,
-                    is_active=True,
-                ),
-            ])
+            db.add_all(
+                [
+                    UserModel(
+                        id=user_a,
+                        display_name="Teste isolamento A",
+                        whatsapp_number=None,
+                        is_active=True,
+                    ),
+                    UserModel(
+                        id=user_b,
+                        display_name="Teste isolamento B",
+                        whatsapp_number=None,
+                        is_active=True,
+                    ),
+                ]
+            )
             db.flush()
 
-            db.add_all([
-                TransactionModel(
-                    id=income_id,
-                    user_id=user_a,
-                    type="receita",
-                    description="Receita isolamento A",
-                    amount=Decimal("1000.00"),
-                    category="TesteIsolamento",
-                    transaction_date=date(2099, 7, 5),
-                ),
-                TransactionModel(
-                    id=expense_id,
-                    user_id=user_a,
-                    type="despesa",
-                    description="Despesa isolamento A",
-                    amount=Decimal("100.00"),
-                    category="TesteIsolamento",
-                    transaction_date=date(2099, 7, 10),
-                ),
-                TransactionModel(
-                    id=other_income_id,
-                    user_id=user_b,
-                    type="receita",
-                    description="Receita privada B",
-                    amount=Decimal("9000.00"),
-                    category="TesteIsolamento",
-                    transaction_date=date(2099, 7, 12),
-                ),
-            ])
+            db.add_all(
+                [
+                    TransactionModel(
+                        id=income_id,
+                        user_id=user_a,
+                        type="receita",
+                        description="Receita isolamento A",
+                        amount=Decimal("1000.00"),
+                        category="TesteIsolamento",
+                        transaction_date=date(2099, 7, 5),
+                    ),
+                    TransactionModel(
+                        id=expense_id,
+                        user_id=user_a,
+                        type="despesa",
+                        description="Despesa isolamento A",
+                        amount=Decimal("100.00"),
+                        category="TesteIsolamento",
+                        transaction_date=date(2099, 7, 10),
+                    ),
+                    TransactionModel(
+                        id=other_income_id,
+                        user_id=user_b,
+                        type="receita",
+                        description="Receita privada B",
+                        amount=Decimal("9000.00"),
+                        category="TesteIsolamento",
+                        transaction_date=date(2099, 7, 12),
+                    ),
+                ]
+            )
             db.commit()
 
         monkeypatch.setitem(
@@ -98,13 +102,11 @@ def test_transactions_and_dashboard_are_isolated_by_user(monkeypatch):
     finally:
         with SessionLocal() as db:
             db.query(TransactionModel).filter(
-                TransactionModel.id.in_(
-                    [income_id, expense_id, other_income_id]
-                )
+                TransactionModel.id.in_([income_id, expense_id, other_income_id])
             ).delete(synchronize_session=False)
 
-            db.query(UserModel).filter(
-                UserModel.id.in_([user_a, user_b])
-            ).delete(synchronize_session=False)
+            db.query(UserModel).filter(UserModel.id.in_([user_a, user_b])).delete(
+                synchronize_session=False
+            )
 
             db.commit()

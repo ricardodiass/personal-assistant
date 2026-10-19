@@ -42,14 +42,10 @@ def calculate_investment_recommendation(
     )
 
     average_expenses = (
-        money(total_historical_expenses / months_count)
-        if months_count
-        else None
+        money(total_historical_expenses / months_count) if months_count else None
     )
     average_surplus = (
-        money(total_historical_balance / months_count)
-        if months_count
-        else None
+        money(total_historical_balance / months_count) if months_count else None
     )
 
     current_income = Decimal(str(current_income))
@@ -60,9 +56,7 @@ def calculate_investment_recommendation(
     upcoming_commitments = Decimal(str(upcoming_commitments))
     investment_rate_percent = Decimal(str(investment_rate_percent))
 
-    usable_balance = money(
-        max(current_balance - upcoming_commitments, ZERO)
-    )
+    usable_balance = money(max(current_balance - upcoming_commitments, ZERO))
 
     reserve_target = (
         money(average_expenses * reserve_months)
@@ -93,9 +87,7 @@ def calculate_investment_recommendation(
         )
     elif reserve_gap and reserve_gap > ZERO:
         status = "build_reserve"
-        suggested_reserve_contribution = money(
-            min(usable_balance, reserve_gap)
-        )
+        suggested_reserve_contribution = money(min(usable_balance, reserve_gap))
         recommendation = (
             "Priorize formar sua reserva de emergência. O valor sugerido "
             "é uma possibilidade mensal, não uma obrigação."

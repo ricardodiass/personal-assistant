@@ -24,8 +24,7 @@ def recurring_ids():
         for recurrence_id in ids:
             db.execute(
                 delete(TransactionModel).where(
-                    TransactionModel.recurring_transaction_id
-                    == recurrence_id
+                    TransactionModel.recurring_transaction_id == recurrence_id
                 )
             )
             db.execute(
@@ -43,11 +42,7 @@ def transaction_ids():
 
     with SessionLocal() as db:
         if ids:
-            db.execute(
-                delete(TransactionModel).where(
-                    TransactionModel.id.in_(ids)
-                )
-            )
+            db.execute(delete(TransactionModel).where(TransactionModel.id.in_(ids)))
         db.commit()
 
 
@@ -140,15 +135,12 @@ def test_process_due_recurrences_without_duplicates(recurring_ids):
     with SessionLocal() as db:
         transactions = db.scalars(
             select(TransactionModel).where(
-                TransactionModel.recurring_transaction_id
-                == recurrence_id
+                TransactionModel.recurring_transaction_id == recurrence_id
             )
         ).all()
 
     assert len(transactions) == 3
-    assert {
-        transaction.recurrence_date for transaction in transactions
-    } == {
+    assert {transaction.recurrence_date for transaction in transactions} == {
         date(2099, 10, 1),
         date(2099, 10, 2),
         date(2099, 10, 3),
@@ -189,9 +181,8 @@ def test_update_and_deactivate_recurrence(recurring_ids):
     )
 
     assert listed.status_code == 200
-    assert any(
-        item["id"] == recurrence_id for item in listed.json()
-    )
+    assert any(item["id"] == recurrence_id for item in listed.json())
+
 
 def test_delete_recurring_transaction_preserves_history(
     recurring_ids,

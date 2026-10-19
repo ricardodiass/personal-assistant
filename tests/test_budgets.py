@@ -22,17 +22,11 @@ def created_records():
     with SessionLocal() as db:
         if transaction_ids:
             db.execute(
-                delete(TransactionModel).where(
-                    TransactionModel.id.in_(transaction_ids)
-                )
+                delete(TransactionModel).where(TransactionModel.id.in_(transaction_ids))
             )
 
         if budget_ids:
-            db.execute(
-                delete(BudgetModel).where(
-                    BudgetModel.id.in_(budget_ids)
-                )
-            )
+            db.execute(delete(BudgetModel).where(BudgetModel.id.in_(budget_ids)))
 
         db.commit()
 
@@ -130,9 +124,7 @@ def test_list_budgets_calculates_spending(created_records):
     assert response.status_code == 200
 
     item = next(
-        entry
-        for entry in response.json()
-        if entry["id"] == budget.json()["id"]
+        entry for entry in response.json() if entry["id"] == budget.json()["id"]
     )
 
     assert Decimal(item["monthly_limit"]) == Decimal("500.00")
@@ -208,9 +200,7 @@ def test_calculate_budget_status(
 def test_notify_budget_rejects_invalid_token(monkeypatch):
     from app.core.settings import settings
 
-    monkeypatch.setattr(
-        settings, "whatsapp_alert_trigger_token", "token-de-teste"
-    )
+    monkeypatch.setattr(settings, "whatsapp_alert_trigger_token", "token-de-teste")
 
     response = client.post("/budgets/orcamento-inexistente/notify")
 
@@ -245,16 +235,10 @@ def test_notify_budget_skips_normal_status(
 
     assert budget_response.status_code == 201
 
-    monkeypatch.setattr(
-        settings, "whatsapp_alert_trigger_token", "token-de-teste"
-    )
-    monkeypatch.setattr(
-        settings, "whatsapp_alert_recipient", "5511999999999"
-    )
+    monkeypatch.setattr(settings, "whatsapp_alert_trigger_token", "token-de-teste")
+    monkeypatch.setattr(settings, "whatsapp_alert_recipient", "5511999999999")
     monkeypatch.setattr(settings, "whatsapp_access_token", "token-simulado")
-    monkeypatch.setattr(
-        settings, "whatsapp_phone_number_id", "numero-simulado"
-    )
+    monkeypatch.setattr(settings, "whatsapp_phone_number_id", "numero-simulado")
 
     async def unexpected_send(to, body):
         raise AssertionError("Não deveria enviar alerta para orçamento normal")
@@ -305,16 +289,10 @@ def test_notify_budget_simulates_alert_send(
 
     assert transaction_response.status_code == 201
 
-    monkeypatch.setattr(
-        settings, "whatsapp_alert_trigger_token", "token-de-teste"
-    )
-    monkeypatch.setattr(
-        settings, "whatsapp_alert_recipient", "5511999999999"
-    )
+    monkeypatch.setattr(settings, "whatsapp_alert_trigger_token", "token-de-teste")
+    monkeypatch.setattr(settings, "whatsapp_alert_recipient", "5511999999999")
     monkeypatch.setattr(settings, "whatsapp_access_token", "token-simulado")
-    monkeypatch.setattr(
-        settings, "whatsapp_phone_number_id", "numero-simulado"
-    )
+    monkeypatch.setattr(settings, "whatsapp_phone_number_id", "numero-simulado")
 
     calls = []
 

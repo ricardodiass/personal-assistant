@@ -29,9 +29,7 @@ def send_signed_message(
     # Simula um telefone autorizado associado a um usuário ativo.
     monkeypatch.setattr(
         "app.api.routes.webhook.resolve_user_for_sender",
-        lambda db, sender: SimpleNamespace(
-            id="default", is_active=True
-        ),
+        lambda db, sender: SimpleNamespace(id="default", is_active=True),
     )
 
     payload = {
@@ -46,9 +44,7 @@ def send_signed_message(
                                     "from": sender,
                                     "id": message_id,
                                     "type": "text",
-                                    "text": {
-                                        "body": text
-                                    },
+                                    "text": {"body": text},
                                 }
                             ]
                         }
@@ -59,11 +55,14 @@ def send_signed_message(
     }
 
     body = json.dumps(payload).encode("utf-8")
-    signature = "sha256=" + hmac.new(
-        APP_SECRET.encode("utf-8"),
-        body,
-        hashlib.sha256,
-    ).hexdigest()
+    signature = (
+        "sha256="
+        + hmac.new(
+            APP_SECRET.encode("utf-8"),
+            body,
+            hashlib.sha256,
+        ).hexdigest()
+    )
 
     return client.post(
         "/webhook",
@@ -216,20 +215,15 @@ def test_auto_reply_does_not_repeat_for_duplicate_message(monkeypatch):
     assert response.status_code == 200
 
 
-
 def test_unauthorized_sender_is_not_processed(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_app_secret", APP_SECRET)
     monkeypatch.setattr(settings, "whatsapp_auto_reply_enabled", True)
 
     def unexpected_processing(*args, **kwargs):
-        raise AssertionError(
-            "Remetente não autorizado não deve ser processado."
-        )
+        raise AssertionError("Remetente não autorizado não deve ser processado.")
 
     async def unexpected_send(*args, **kwargs):
-        raise AssertionError(
-            "Remetente não autorizado não deve receber resposta."
-        )
+        raise AssertionError("Remetente não autorizado não deve receber resposta.")
 
     monkeypatch.setattr(
         "app.api.routes.webhook.process_incoming_message",
@@ -249,6 +243,7 @@ def test_unauthorized_sender_is_not_processed(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["messages_count"] == 1
+
 
 def test_auto_reply_financial_summary_command(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_app_secret", APP_SECRET)

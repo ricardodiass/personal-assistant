@@ -96,20 +96,14 @@ def monthly_dashboard(
         elif transaction_type == "despesa":
             total_despesas = total or Decimal("0.00")
 
-    total_aportes = (
-        db.query(func.sum(FinancialContributionModel.amount))
-        .join(
-            FinancialGoalModel,
-            FinancialContributionModel.goal_id == FinancialGoalModel.id,
-        )
-        .filter(
-            FinancialGoalModel.user_id == current_user.id,
-            FinancialContributionModel.contribution_date >= start_date,
-            FinancialContributionModel.contribution_date < end_date,
-        )
-        .scalar()
-        or Decimal("0.00")
-    )
+    total_aportes = db.query(func.sum(FinancialContributionModel.amount)).join(
+        FinancialGoalModel,
+        FinancialContributionModel.goal_id == FinancialGoalModel.id,
+    ).filter(
+        FinancialGoalModel.user_id == current_user.id,
+        FinancialContributionModel.contribution_date >= start_date,
+        FinancialContributionModel.contribution_date < end_date,
+    ).scalar() or Decimal("0.00")
 
     # Gastos agrupados por categoria.
     category_rows = (
@@ -144,8 +138,7 @@ def monthly_dashboard(
     # Mapa dos gastos para calcular os orçamentos sem novas consultas
     # individuais para cada categoria.
     spending_by_category = {
-        row.category: row.total_despesas or Decimal("0.00")
-        for row in category_rows
+        row.category: row.total_despesas or Decimal("0.00") for row in category_rows
     }
 
     budgets = (
@@ -213,11 +206,7 @@ def monthly_history(
     db: Session = Depends(get_db),
 ):
     # Calcula o intervalo de seis meses, incluindo o mês selecionado.
-    end_date = (
-        date(year + 1, 1, 1)
-        if month == 12
-        else date(year, month + 1, 1)
-    )
+    end_date = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
 
     start_index = year * 12 + month - 1 - 5
     start_year = start_index // 12
@@ -225,8 +214,18 @@ def monthly_history(
     start_date = date(start_year, start_month, 1)
 
     month_names = (
-        "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
-        "Jul", "Ago", "Set", "Out", "Nov", "Dez",
+        "Jan",
+        "Fev",
+        "Mar",
+        "Abr",
+        "Mai",
+        "Jun",
+        "Jul",
+        "Ago",
+        "Set",
+        "Out",
+        "Nov",
+        "Dez",
     )
 
     # Inicializa todos os meses com zero para incluir meses sem movimentações.
@@ -262,9 +261,7 @@ def monthly_history(
     )
 
     for transaction_type, transaction_date, amount in transactions:
-        month_data = totals_by_month[
-            (transaction_date.year, transaction_date.month)
-        ]
+        month_data = totals_by_month[(transaction_date.year, transaction_date.month)]
 
         if transaction_type == "receita":
             month_data["total_receitas"] += amount
@@ -289,18 +286,14 @@ def monthly_history(
     )
 
     for contribution_date, amount in contributions:
-        month_data = totals_by_month[
-            (contribution_date.year, contribution_date.month)
-        ]
+        month_data = totals_by_month[(contribution_date.year, contribution_date.month)]
         month_data["total_aportes"] += amount
 
     result = []
 
     for item in totals_by_month.values():
         item["saldo"] = (
-            item["total_receitas"]
-            - item["total_despesas"]
-            - item["total_aportes"]
+            item["total_receitas"] - item["total_despesas"] - item["total_aportes"]
         )
         result.append(item)
 

@@ -37,9 +37,7 @@ def create_test_token(created_token_hashes):
             user_id="default",
         )
 
-    token_hash = hashlib.sha256(
-        raw_token.encode("utf-8")
-    ).hexdigest()
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
     created_token_hashes.append(token_hash)
     return raw_token, token_hash
@@ -55,9 +53,7 @@ def test_dashboard_token_is_stored_as_hash_and_consumed_once(
     with SessionLocal() as db:
         record = (
             db.query(DashboardAccessTokenModel)
-            .filter(
-                DashboardAccessTokenModel.token_hash == token_hash
-            )
+            .filter(DashboardAccessTokenModel.token_hash == token_hash)
             .one()
         )
         assert record.used_at is None
@@ -82,14 +78,10 @@ def test_expired_dashboard_token_is_rejected(
     with SessionLocal() as db:
         record = (
             db.query(DashboardAccessTokenModel)
-            .filter(
-                DashboardAccessTokenModel.token_hash == token_hash
-            )
+            .filter(DashboardAccessTokenModel.token_hash == token_hash)
             .one()
         )
-        record.expires_at = datetime.now(UTC) - timedelta(
-            minutes=1
-        )
+        record.expires_at = datetime.now(UTC) - timedelta(minutes=1)
         db.commit()
 
     with SessionLocal() as db:

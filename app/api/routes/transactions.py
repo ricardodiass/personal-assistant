@@ -1,4 +1,3 @@
-
 import csv
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -38,15 +37,9 @@ class TransactionCreate(BaseModel):
 
 class TransactionUpdate(BaseModel):
     type: Literal["receita", "despesa"] | None = None
-    description: str | None = Field(
-        default=None, min_length=1, max_length=200
-    )
-    amount: Decimal | None = Field(
-        default=None, gt=0, max_digits=12, decimal_places=2
-    )
-    category: str | None = Field(
-        default=None, min_length=1, max_length=50
-    )
+    description: str | None = Field(default=None, min_length=1, max_length=200)
+    amount: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    category: str | None = Field(default=None, min_length=1, max_length=50)
     transaction_date: date | None = None
 
     @model_validator(mode="after")
@@ -137,14 +130,10 @@ def list_transactions(
         query = query.filter(TransactionModel.category == categoria)
 
     if data_inicio is not None:
-        query = query.filter(
-            TransactionModel.transaction_date >= data_inicio
-        )
+        query = query.filter(TransactionModel.transaction_date >= data_inicio)
 
     if data_fim is not None:
-        query = query.filter(
-            TransactionModel.transaction_date <= data_fim
-        )
+        query = query.filter(TransactionModel.transaction_date <= data_fim)
 
     return query.order_by(
         TransactionModel.transaction_date.desc(),
@@ -178,14 +167,10 @@ def export_transactions_csv(
         query = query.filter(TransactionModel.category == categoria)
 
     if data_inicio is not None:
-        query = query.filter(
-            TransactionModel.transaction_date >= data_inicio
-        )
+        query = query.filter(TransactionModel.transaction_date >= data_inicio)
 
     if data_fim is not None:
-        query = query.filter(
-            TransactionModel.transaction_date <= data_fim
-        )
+        query = query.filter(TransactionModel.transaction_date <= data_fim)
 
     transactions = query.order_by(
         TransactionModel.transaction_date.desc(),
@@ -207,22 +192,26 @@ def export_transactions_csv(
         lineterminator="\r\n",
     )
 
-    writer.writerow([
-        "Data",
-        "Descrição",
-        "Categoria",
-        "Tipo",
-        "Valor (R$)",
-    ])
+    writer.writerow(
+        [
+            "Data",
+            "Descrição",
+            "Categoria",
+            "Tipo",
+            "Valor (R$)",
+        ]
+    )
 
     for transaction in transactions:
-        writer.writerow([
-            transaction.transaction_date.strftime("%d/%m/%Y"),
-            safe_text(transaction.description),
-            safe_text(transaction.category),
-            "Receita" if transaction.type == "receita" else "Despesa",
-            f"{transaction.amount:.2f}".replace(".", ","),
-        ])
+        writer.writerow(
+            [
+                transaction.transaction_date.strftime("%d/%m/%Y"),
+                safe_text(transaction.description),
+                safe_text(transaction.category),
+                "Receita" if transaction.type == "receita" else "Despesa",
+                f"{transaction.amount:.2f}".replace(".", ","),
+            ]
+        )
 
     content = "\ufeff" + buffer.getvalue()
 
@@ -235,7 +224,7 @@ def export_transactions_csv(
         },
     )
 
-    
+
 @router.post("/import.csv")
 def import_transactions_csv(
     file: UploadFile = File(...),
@@ -275,9 +264,7 @@ def import_transactions_csv(
         "Valor (R$)",
     }
 
-    if not reader.fieldnames or not required_columns.issubset(
-        set(reader.fieldnames)
-    ):
+    if not reader.fieldnames or not required_columns.issubset(set(reader.fieldnames)):
         raise HTTPException(
             status_code=422,
             detail=(
@@ -354,22 +341,16 @@ def import_transactions_csv(
             amount = Decimal(amount_text)
 
             if not description or len(description) > 200:
-                raise ValueError(
-                    "Descrição vazia ou maior que 200 caracteres."
-                )
+                raise ValueError("Descrição vazia ou maior que 200 caracteres.")
 
             if not category or len(category) > 50:
-                raise ValueError(
-                    "Categoria vazia ou maior que 50 caracteres."
-                )
+                raise ValueError("Categoria vazia ou maior que 50 caracteres.")
 
             if not amount.is_finite() or amount <= 0:
                 raise ValueError("O valor deve ser maior que zero.")
 
             if amount.as_tuple().exponent < -2:
-                raise ValueError(
-                    "O valor pode ter no máximo duas casas decimais."
-                )
+                raise ValueError("O valor pode ter no máximo duas casas decimais.")
 
             if amount >= Decimal(10000000000):
                 raise ValueError("O valor excede o limite permitido.")
@@ -401,10 +382,12 @@ def import_transactions_csv(
             )
 
         except (ValueError, InvalidOperation, TypeError) as exc:
-            invalid.append({
-                "linha": line_number,
-                "erro": str(exc) or "Dados inválidos.",
-            })
+            invalid.append(
+                {
+                    "linha": line_number,
+                    "erro": str(exc) or "Dados inválidos.",
+                }
+            )
 
     if pending:
         db.add_all(pending)
@@ -447,29 +430,23 @@ def list_transactions_paginated(
         query = query.filter(TransactionModel.category == categoria)
 
     if data_inicio is not None:
-        query = query.filter(
-            TransactionModel.transaction_date >= data_inicio
-        )
+        query = query.filter(TransactionModel.transaction_date >= data_inicio)
 
     if data_fim is not None:
-        query = query.filter(
-            TransactionModel.transaction_date <= data_fim
-        )
+        query = query.filter(TransactionModel.transaction_date <= data_fim)
 
     total = query.count()
 
     # Categorias disponíveis para o período e tipo selecionados.
     # A consulta não limita as opções às linhas da página atual.
-    categories_query = db.query(
-        TransactionModel.category
-    ).filter(
-        TransactionModel.user_id == current_user.id
-    ).distinct()
+    categories_query = (
+        db.query(TransactionModel.category)
+        .filter(TransactionModel.user_id == current_user.id)
+        .distinct()
+    )
 
     if tipo is not None:
-        categories_query = categories_query.filter(
-            TransactionModel.type == tipo
-        )
+        categories_query = categories_query.filter(TransactionModel.type == tipo)
 
     if data_inicio is not None:
         categories_query = categories_query.filter(
@@ -483,9 +460,7 @@ def list_transactions_paginated(
 
     categories = [
         row[0]
-        for row in categories_query.order_by(
-            TransactionModel.category.asc()
-        ).all()
+        for row in categories_query.order_by(TransactionModel.category.asc()).all()
     ]
 
     transactions = (

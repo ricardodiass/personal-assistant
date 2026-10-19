@@ -1,14 +1,15 @@
 """create tasks table
 
 Revision ID: 0b7ffac8a4ec
-Revises: 
+Revises:
 Create Date: 2026-10-09 18:32:37.965027
 
 """
+
 from collections.abc import Sequence
 
 # revision identifiers, used by Alembic.
-revision: str = '0b7ffac8a4ec'
+revision: str = "0b7ffac8a4ec"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

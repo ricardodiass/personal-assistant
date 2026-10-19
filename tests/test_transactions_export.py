@@ -20,11 +20,7 @@ def created_transaction_ids():
 
     if ids:
         with SessionLocal() as db:
-            db.execute(
-                delete(TransactionModel).where(
-                    TransactionModel.id.in_(ids)
-                )
-            )
+            db.execute(delete(TransactionModel).where(TransactionModel.id.in_(ids)))
             db.commit()
 
 
@@ -113,13 +109,15 @@ def test_export_csv_returns_correct_content_and_applies_filters(
         "Valor (R$)",
     ]
 
-    assert rows[1:] == [[
-        "15/03/2095",
-        'Compra "especial"; café',
-        "ExportCsvFiltroTeste",
-        "Despesa",
-        "45,90",
-    ]]
+    assert rows[1:] == [
+        [
+            "15/03/2095",
+            'Compra "especial"; café',
+            "ExportCsvFiltroTeste",
+            "Despesa",
+            "45,90",
+        ]
+    ]
 
     assert len(rows) == 2
 

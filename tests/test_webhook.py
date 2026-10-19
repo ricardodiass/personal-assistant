@@ -100,9 +100,7 @@ def test_receive_webhook_extracts_message_with_valid_signature(
                                     "from": "5511999999999",
                                     "id": "wamid.mensagem-teste",
                                     "type": "text",
-                                    "text": {
-                                        "body": "Gastei 35,90 no almoço"
-                                    },
+                                    "text": {"body": "Gastei 35,90 no almoço"},
                                 }
                             ]
                         }
@@ -114,11 +112,14 @@ def test_receive_webhook_extracts_message_with_valid_signature(
 
     raw_payload = json.dumps(payload).encode("utf-8")
 
-    signature = "sha256=" + hmac.new(
-        app_secret.encode("utf-8"),
-        raw_payload,
-        hashlib.sha256,
-    ).hexdigest()
+    signature = (
+        "sha256="
+        + hmac.new(
+            app_secret.encode("utf-8"),
+            raw_payload,
+            hashlib.sha256,
+        ).hexdigest()
+    )
 
     response = client.post(
         "/webhook",

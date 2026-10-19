@@ -82,9 +82,7 @@ def test_webhook_verification_invalid_token(monkeypatch):
 
 
 def test_webhook_receive_text_message(monkeypatch):
-    monkeypatch.setattr(
-        settings, "whatsapp_app_secret", TEST_APP_SECRET
-    )
+    monkeypatch.setattr(settings, "whatsapp_app_secret", TEST_APP_SECRET)
     monkeypatch.setattr(
         "app.api.routes.webhook.process_incoming_message",
         lambda *args, **kwargs: {
@@ -143,9 +141,7 @@ def test_webhook_receive_text_message(monkeypatch):
 
 
 def test_webhook_without_messages(monkeypatch):
-    monkeypatch.setattr(
-        settings, "whatsapp_app_secret", TEST_APP_SECRET
-    )
+    monkeypatch.setattr(settings, "whatsapp_app_secret", TEST_APP_SECRET)
 
     payload = {
         "object": "whatsapp_business_account",
@@ -187,16 +183,17 @@ def test_webhook_without_messages(monkeypatch):
 
 
 def test_webhook_invalid_json(monkeypatch):
-    monkeypatch.setattr(
-        settings, "whatsapp_app_secret", TEST_APP_SECRET
-    )
+    monkeypatch.setattr(settings, "whatsapp_app_secret", TEST_APP_SECRET)
 
     body = "{json-invalido"
-    signature = "sha256=" + hmac.new(
-        TEST_APP_SECRET.encode("utf-8"),
-        body.encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
+    signature = (
+        "sha256="
+        + hmac.new(
+            TEST_APP_SECRET.encode("utf-8"),
+            body.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+    )
 
     response = client.post(
         "/webhook",
@@ -212,9 +209,7 @@ def test_webhook_invalid_json(monkeypatch):
 
 
 def test_webhook_invalid_signature(monkeypatch):
-    monkeypatch.setattr(
-        settings, "whatsapp_app_secret", TEST_APP_SECRET
-    )
+    monkeypatch.setattr(settings, "whatsapp_app_secret", TEST_APP_SECRET)
 
     payload = {"object": "whatsapp_business_account"}
 
@@ -229,9 +224,7 @@ def test_webhook_invalid_signature(monkeypatch):
 
 
 def test_webhook_missing_signature(monkeypatch):
-    monkeypatch.setattr(
-        settings, "whatsapp_app_secret", TEST_APP_SECRET
-    )
+    monkeypatch.setattr(settings, "whatsapp_app_secret", TEST_APP_SECRET)
 
     response = client.post(
         "/webhook",

@@ -20,9 +20,7 @@ def created_transactions():
     with SessionLocal() as db:
         if transaction_ids:
             db.execute(
-                delete(TransactionModel).where(
-                    TransactionModel.id.in_(transaction_ids)
-                )
+                delete(TransactionModel).where(TransactionModel.id.in_(transaction_ids))
             )
             db.commit()
 

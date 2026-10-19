@@ -18,6 +18,7 @@ router = APIRouter(
     tags=["Perfil financeiro"],
 )
 
+
 class FinancialProfileUpdate(BaseModel):
     emergency_reserve_balance: Decimal = Field(
         default=Decimal("0.00"),
@@ -147,11 +148,7 @@ def read_investment_recommendation(
     db: Session = Depends(get_db),
 ):
     # Inclui o mês selecionado e os cinco meses anteriores.
-    end_date = (
-        date(year + 1, 1, 1)
-        if month == 12
-        else date(year, month + 1, 1)
-    )
+    end_date = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
 
     start_index = year * 12 + month - 1 - 5
     start_year = start_index // 12
@@ -185,9 +182,7 @@ def read_investment_recommendation(
     )
 
     for transaction_type, transaction_date, amount in transactions:
-        month_data = totals_by_month[
-            (transaction_date.year, transaction_date.month)
-        ]
+        month_data = totals_by_month[(transaction_date.year, transaction_date.month)]
 
         if transaction_type == "receita":
             month_data["total_receitas"] += amount
@@ -203,10 +198,7 @@ def read_investment_recommendation(
                 "month": item_month,
                 "total_receitas": totals["total_receitas"],
                 "total_despesas": totals["total_despesas"],
-                "saldo": (
-                    totals["total_receitas"]
-                    - totals["total_despesas"]
-                ),
+                "saldo": (totals["total_receitas"] - totals["total_despesas"]),
             }
         )
 

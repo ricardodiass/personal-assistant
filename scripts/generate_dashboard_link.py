@@ -52,9 +52,7 @@ def main() -> None:
             "Verifique se o ambiente gráfico está disponível."
         )
 
-    print(
-        f"Validade: {settings.dashboard_access_token_ttl_minutes} minutos."
-    )
+    print(f"Validade: {settings.dashboard_access_token_ttl_minutes} minutos.")
     print("O token não foi exibido no terminal.")
 
 

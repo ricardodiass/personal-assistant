@@ -18,9 +18,7 @@ def create_dashboard_access_token(
     ttl_minutes = settings.dashboard_access_token_ttl_minutes
 
     if ttl_minutes <= 0:
-        raise ValueError(
-            "O tempo de validade do token deve ser maior que zero."
-        )
+        raise ValueError("O tempo de validade do token deve ser maior que zero.")
 
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()

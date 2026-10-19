@@ -67,9 +67,9 @@ def calculate_budget_status(
     monthly_limit: Decimal,
     total_despesas: Decimal,
 ) -> dict:
-    percentual = (
-        total_despesas / monthly_limit * Decimal(100)
-    ).quantize(Decimal("0.01"))
+    percentual = (total_despesas / monthly_limit * Decimal(100)).quantize(
+        Decimal("0.01")
+    )
 
     if total_despesas > monthly_limit:
         status = "limite_ultrapassado"
@@ -119,11 +119,7 @@ def get_budget_spending(
 
 def format_brl(value: Decimal) -> str:
     formatted = f"{value:,.2f}"
-    formatted = (
-        formatted.replace(",", "X")
-        .replace(".", ",")
-        .replace("X", ".")
-    )
+    formatted = formatted.replace(",", "X").replace(".", ",").replace("X", ".")
     return f"R$ {formatted}"
 
 
@@ -227,10 +223,7 @@ async def notify_budget_alert(
             detail="A autorização para alertas não está configurada.",
         )
 
-    if (
-        not x_alert_token
-        or not hmac.compare_digest(x_alert_token, configured_token)
-    ):
+    if not x_alert_token or not hmac.compare_digest(x_alert_token, configured_token):
         raise HTTPException(
             status_code=401,
             detail="Chave de autorização inválida.",
@@ -242,16 +235,10 @@ async def notify_budget_alert(
             detail="O destinatário dos alertas não está configurado.",
         )
 
-    if (
-        not settings.whatsapp_access_token
-        or not settings.whatsapp_phone_number_id
-    ):
+    if not settings.whatsapp_access_token or not settings.whatsapp_phone_number_id:
         raise HTTPException(
             status_code=503,
-            detail=(
-                "As credenciais da WhatsApp Cloud API "
-                "não estão configuradas."
-            ),
+            detail=("As credenciais da WhatsApp Cloud API não estão configuradas."),
         )
 
     budget = db.get(BudgetModel, budget_id)
@@ -281,10 +268,7 @@ async def notify_budget_alert(
         return {
             "sent": False,
             "status": status,
-            "detail": (
-                "O orçamento ainda não atingiu "
-                "o limite de alerta."
-            ),
+            "detail": ("O orçamento ainda não atingiu o limite de alerta."),
         }
 
     status_labels = {

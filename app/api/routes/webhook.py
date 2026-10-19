@@ -32,11 +32,14 @@ def is_valid_signature(payload: bytes, signature: str | None) -> bool:
     if not app_secret or not signature:
         return False
 
-    expected_signature = "sha256=" + hmac.new(
-        app_secret.encode("utf-8"),
-        payload,
-        hashlib.sha256,
-    ).hexdigest()
+    expected_signature = (
+        "sha256="
+        + hmac.new(
+            app_secret.encode("utf-8"),
+            payload,
+            hashlib.sha256,
+        ).hexdigest()
+    )
 
     return hmac.compare_digest(expected_signature, signature)
 
@@ -50,9 +53,7 @@ def is_authorized_sender(sender: str) -> bool:
     configured_senders = settings.whatsapp_allowed_senders.split(",")
 
     allowed = {
-        normalize_phone(item)
-        for item in configured_senders
-        if normalize_phone(item)
+        normalize_phone(item) for item in configured_senders if normalize_phone(item)
     }
 
     normalized_sender = normalize_phone(sender)
@@ -76,7 +77,8 @@ def resolve_user_for_sender(db: Session, sender: str) -> UserModel | None:
     )
 
     matches = [
-        user for user in users
+        user
+        for user in users
         if normalize_phone(user.whatsapp_number or "") == normalized_sender
     ]
 
@@ -90,15 +92,9 @@ def build_auto_reply(result: dict) -> str:
 
     if result["status"] == "processed" and transaction is not None:
         amount = f"{transaction.amount:,.2f}"
-        amount = (
-            amount.replace(",", "X")
-            .replace(".", ",")
-            .replace("X", ".")
-        )
+        amount = amount.replace(",", "X").replace(".", ",").replace("X", ".")
 
-        transaction_type = (
-            "Receita" if transaction.type == "receita" else "Despesa"
-        )
+        transaction_type = "Receita" if transaction.type == "receita" else "Despesa"
 
         return (
             "✅ Movimentação registrada!\n"
@@ -188,8 +184,7 @@ async def receive_webhook(
 
                 if not is_authorized_sender(sender):
                     logger.warning(
-                        "Mensagem ignorada: remetente não autorizado "
-                        "(message_id=%s)",
+                        "Mensagem ignorada: remetente não autorizado (message_id=%s)",
                         message_id,
                     )
                     continue
@@ -234,8 +229,7 @@ async def receive_webhook(
                         # A mensagem recebida já foi registrada no banco.
                         # Não falhamos o webhook por erro no envio da resposta.
                         logger.exception(
-                            "Falha ao enviar resposta automática "
-                            "para a mensagem %s",
+                            "Falha ao enviar resposta automática para a mensagem %s",
                             message_id,
                         )
 

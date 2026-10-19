@@ -20,11 +20,7 @@ def created_transaction_ids():
     # Remove somente as transações criadas pelo próprio teste.
     if ids:
         with SessionLocal() as db:
-            db.execute(
-                delete(TransactionModel).where(
-                    TransactionModel.id.in_(ids)
-                )
-            )
+            db.execute(delete(TransactionModel).where(TransactionModel.id.in_(ids)))
             db.commit()
 
 
@@ -121,7 +117,6 @@ def test_reject_invalid_transaction_type():
     assert response.status_code == 422
 
 
-
 def test_monthly_summary(created_transaction_ids):
     year = 2099
     month = 10
@@ -174,9 +169,7 @@ def test_monthly_summary(created_transaction_ids):
     assert Decimal(data["total_despesas"]) == (
         Decimal(initial["total_despesas"]) + Decimal("250.00")
     )
-    assert Decimal(data["saldo"]) == (
-        Decimal(initial["saldo"]) + Decimal("750.00")
-    )
+    assert Decimal(data["saldo"]) == (Decimal(initial["saldo"]) + Decimal("750.00"))
 
 
 def test_monthly_summary_rejects_invalid_month():
@@ -441,8 +434,7 @@ def test_category_spending_summary(created_transaction_ids):
     )
 
     assert all(
-        response.status_code == 201
-        for response in (first, second, third, fourth)
+        response.status_code == 201 for response in (first, second, third, fourth)
     )
 
     response = client.get(

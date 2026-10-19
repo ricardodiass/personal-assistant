@@ -34,23 +34,15 @@ class RecurringTransactionCreate(BaseModel):
     @model_validator(mode="after")
     def validate_dates(self):
         if self.end_date is not None and self.end_date < self.start_date:
-            raise ValueError(
-                "A data final não pode ser anterior à data inicial."
-            )
+            raise ValueError("A data final não pode ser anterior à data inicial.")
         return self
 
 
 class RecurringTransactionUpdate(BaseModel):
     type: TransactionType | None = None
-    description: str | None = Field(
-        default=None, min_length=1, max_length=200
-    )
-    amount: Decimal | None = Field(
-        default=None, gt=0, max_digits=12, decimal_places=2
-    )
-    category: str | None = Field(
-        default=None, min_length=1, max_length=50
-    )
+    description: str | None = Field(default=None, min_length=1, max_length=200)
+    amount: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    category: str | None = Field(default=None, min_length=1, max_length=50)
     frequency: Frequency | None = None
     end_date: date | None = None
     active: bool | None = None
@@ -193,10 +185,7 @@ def update_recurring_transaction(
     new_end_date = changes.get("end_date", recurrence.end_date)
     new_active = changes.get("active", recurrence.active)
 
-    if (
-        new_end_date is not None
-        and new_end_date < recurrence.start_date
-    ):
+    if new_end_date is not None and new_end_date < recurrence.start_date:
         raise HTTPException(
             status_code=422,
             detail="A data final não pode ser anterior à data inicial.",

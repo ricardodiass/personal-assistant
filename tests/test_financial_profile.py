@@ -23,10 +23,7 @@ def preserve_financial_profile():
     with SessionLocal() as db:
         profile = db.get(FinancialProfileModel, "default")
         original = (
-            {
-                field: getattr(profile, field)
-                for field in PROFILE_FIELDS
-            }
+            {field: getattr(profile, field) for field in PROFILE_FIELDS}
             if profile is not None
             else None
         )
@@ -85,9 +82,7 @@ def test_update_financial_profile(
 
     saved = client.get("/financial-profile")
     assert saved.status_code == 200
-    assert Decimal(
-        saved.json()["emergency_reserve_balance"]
-    ) == Decimal("12000.00")
+    assert Decimal(saved.json()["emergency_reserve_balance"]) == Decimal("12000.00")
 
 
 @pytest.mark.parametrize(

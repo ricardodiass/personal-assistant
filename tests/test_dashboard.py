@@ -21,17 +21,11 @@ def created_records():
     with SessionLocal() as db:
         if transaction_ids:
             db.execute(
-                delete(TransactionModel).where(
-                    TransactionModel.id.in_(transaction_ids)
-                )
+                delete(TransactionModel).where(TransactionModel.id.in_(transaction_ids))
             )
 
         if budget_ids:
-            db.execute(
-                delete(BudgetModel).where(
-                    BudgetModel.id.in_(budget_ids)
-                )
-            )
+            db.execute(delete(BudgetModel).where(BudgetModel.id.in_(budget_ids)))
 
         db.commit()
 
@@ -147,9 +141,7 @@ def test_monthly_dashboard(created_records):
     assert Decimal(categories[1]["total_despesas"]) == Decimal("100.00")
 
     # Status de cada orçamento.
-    budgets = {
-        item["category"]: item for item in data["orcamentos"]
-    }
+    budgets = {item["category"]: item for item in data["orcamentos"]}
 
     food_status = budgets["AlimentacaoPainelTeste"]
     assert Decimal(food_status["percentual_utilizado"]) == Decimal("83.33")

@@ -336,7 +336,6 @@ class WhatsAppMessageModel(Base):
     )
 
 
-
 class FinancialProfileModel(Base):
     __tablename__ = "financial_profile"
 
@@ -387,7 +386,6 @@ class FinancialProfileModel(Base):
         nullable=False,
         default=Decimal("20.00"),
     )
-
 
 
 class FinancialGoalModel(Base):

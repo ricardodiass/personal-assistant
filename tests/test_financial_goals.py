@@ -120,9 +120,7 @@ def test_list_contributions_for_goal(cleanup_goals):
     )
     assert created.status_code == 201
 
-    response = client.get(
-        f"/financial-goals/{goal['id']}/contributions"
-    )
+    response = client.get(f"/financial-goals/{goal['id']}/contributions")
 
     assert response.status_code == 200
     contributions = response.json()
@@ -251,9 +249,7 @@ def test_delete_contribution_recalculates_goal_progress(cleanup_goals):
     assert created.status_code == 201
     contribution_id = created.json()["id"]
 
-    response = client.delete(
-        f"/financial-goals/contributions/{contribution_id}"
-    )
+    response = client.delete(f"/financial-goals/contributions/{contribution_id}")
     assert response.status_code == 204
 
     updated_goal = client.get(f"/financial-goals/{goal['id']}").json()
@@ -280,11 +276,10 @@ def test_update_missing_contribution_returns_404():
 def test_delete_missing_contribution_returns_404():
     missing_id = str(uuid4())
 
-    response = client.delete(
-        f"/financial-goals/contributions/{missing_id}"
-    )
+    response = client.delete(f"/financial-goals/contributions/{missing_id}")
 
     assert response.status_code == 404
+
 
 def test_contribution_reduces_monthly_available_balance(cleanup_goals):
     goal = create_goal(cleanup_goals, target_amount="1000.00")

@@ -1,4 +1,3 @@
-
 from app.core.settings import Settings
 
 
@@ -23,7 +22,6 @@ def test_settings_environment_variables(monkeypatch):
     assert config.app_name == "Assistente de Teste"
     assert config.app_env == "testing"
     assert config.app_debug is False
-
 
 
 def test_settings_whatsapp_app_secret(monkeypatch):

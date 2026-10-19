@@ -63,23 +63,13 @@ def test_send_text_message_success(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_phone_number_id", "123456789")
     monkeypatch.setattr(settings, "whatsapp_api_version", "v26.0")
 
-    result = asyncio.run(
-        send_text_message("5511999999999", "Teste de mensagem")
-    )
+    result = asyncio.run(send_text_message("5511999999999", "Teste de mensagem"))
 
     assert result["messages"][0]["id"] == "wamid.test123"
-    assert fake_client.request_data["url"].endswith(
-        "/v26.0/123456789/messages"
-    )
+    assert fake_client.request_data["url"].endswith("/v26.0/123456789/messages")
     assert fake_client.request_data["json"]["to"] == "5511999999999"
-    assert (
-        fake_client.request_data["json"]["text"]["body"]
-        == "Teste de mensagem"
-    )
-    assert (
-        fake_client.request_data["headers"]["Authorization"]
-        == "Bearer test-token"
-    )
+    assert fake_client.request_data["json"]["text"]["body"] == "Teste de mensagem"
+    assert fake_client.request_data["headers"]["Authorization"] == "Bearer test-token"
 
 
 def test_send_text_message_requires_access_token(monkeypatch):
@@ -87,9 +77,7 @@ def test_send_text_message_requires_access_token(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_phone_number_id", "123456789")
 
     with pytest.raises(WhatsAppConfigurationError):
-        asyncio.run(
-            send_text_message("5511999999999", "Mensagem de teste")
-        )
+        asyncio.run(send_text_message("5511999999999", "Mensagem de teste"))
 
 
 def test_send_text_message_handles_api_error(monkeypatch):
@@ -108,15 +96,11 @@ def test_send_text_message_handles_api_error(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_phone_number_id", "123456789")
 
     with pytest.raises(WhatsAppAPIError, match="HTTP 400"):
-        asyncio.run(
-            send_text_message("5511999999999", "Mensagem de teste")
-        )
+        asyncio.run(send_text_message("5511999999999", "Mensagem de teste"))
 
 
 def test_send_text_message_handles_connection_error(monkeypatch):
-    fake_client = FakeAsyncClient(
-        error=httpx.ConnectError("Falha simulada")
-    )
+    fake_client = FakeAsyncClient(error=httpx.ConnectError("Falha simulada"))
 
     monkeypatch.setattr(
         "app.services.whatsapp.httpx.AsyncClient",
@@ -129,9 +113,7 @@ def test_send_text_message_handles_connection_error(monkeypatch):
         WhatsAppAPIError,
         match="Não foi possível comunicar",
     ):
-        asyncio.run(
-            send_text_message("5511999999999", "Mensagem de teste")
-        )
+        asyncio.run(send_text_message("5511999999999", "Mensagem de teste"))
 
 
 def test_send_text_message_rejects_empty_body(monkeypatch):

@@ -20,11 +20,7 @@ def created_transaction_ids():
 
     if ids:
         with SessionLocal() as db:
-            db.execute(
-                delete(TransactionModel).where(
-                    TransactionModel.id.in_(ids)
-                )
-            )
+            db.execute(delete(TransactionModel).where(TransactionModel.id.in_(ids)))
             db.commit()
 
 
@@ -57,9 +53,7 @@ def test_import_csv_creates_transactions(created_transaction_ids):
         transactions = (
             db.query(TransactionModel)
             .filter(
-                TransactionModel.description.in_(
-                    ["Salário", "Mercado"]
-                ),
+                TransactionModel.description.in_(["Salário", "Mercado"]),
                 TransactionModel.transaction_date.in_(
                     [date(2095, 3, 15), date(2095, 3, 16)]
                 ),
@@ -107,17 +101,13 @@ def test_import_csv_counts_duplicate_rows(created_transaction_ids):
         transactions = (
             db.query(TransactionModel)
             .filter(
-                TransactionModel.description
-                == "CompraTesteImportacao",
-                TransactionModel.transaction_date
-                == date(2095, 3, 15),
+                TransactionModel.description == "CompraTesteImportacao",
+                TransactionModel.transaction_date == date(2095, 3, 15),
             )
             .all()
         )
 
-        created_transaction_ids.extend(
-            transaction.id for transaction in transactions
-        )
+        created_transaction_ids.extend(transaction.id for transaction in transactions)
 
 
 def test_import_csv_reports_invalid_rows():
@@ -148,10 +138,7 @@ def test_import_csv_reports_invalid_rows():
 
 
 def test_import_csv_rejects_missing_columns():
-    content = (
-        "Data;Descrição;Categoria\r\n"
-        "15/03/2095;Compra;Mercado\r\n"
-    )
+    content = "Data;Descrição;Categoria\r\n15/03/2095;Compra;Mercado\r\n"
 
     response = client.post(
         "/transactions/import.csv",
@@ -165,7 +152,6 @@ def test_import_csv_rejects_missing_columns():
     )
 
     assert response.status_code == 422
-
 
 
 def test_import_csv_rejects_empty_file():
@@ -202,10 +188,7 @@ def test_import_csv_rejects_invalid_extension():
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "Envie um arquivo com extensão .csv."
-    )
-
+    assert response.json()["detail"] == ("Envie um arquivo com extensão .csv.")
 
 
 def test_import_csv_rejects_invalid_encoding():
@@ -221,10 +204,7 @@ def test_import_csv_rejects_invalid_encoding():
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "O arquivo deve utilizar codificação UTF-8."
-    )
-
+    assert response.json()["detail"] == ("O arquivo deve utilizar codificação UTF-8.")
 
 
 def test_import_csv_reports_invalid_amounts():
@@ -255,7 +235,6 @@ def test_import_csv_reports_invalid_amounts():
     assert len(data["detalhes_invalidos"]) == 3
 
 
-
 def test_import_csv_reports_invalid_dates_and_empty_fields():
     content = (
         "Data;Descrição;Categoria;Tipo;Valor (R$)\r\n"
@@ -282,7 +261,6 @@ def test_import_csv_reports_invalid_dates_and_empty_fields():
     assert data["duplicadas"] == 0
     assert data["invalidas"] == 3
     assert len(data["detalhes_invalidos"]) == 3
-
 
 
 def test_import_csv_skips_transaction_already_in_database(
@@ -314,10 +292,8 @@ def test_import_csv_skips_transaction_already_in_database(
         transaction = (
             db.query(TransactionModel)
             .filter(
-                TransactionModel.description
-                == "DuplicataBancoTeste",
-                TransactionModel.transaction_date
-                == date(2095, 3, 15),
+                TransactionModel.description == "DuplicataBancoTeste",
+                TransactionModel.transaction_date == date(2095, 3, 15),
             )
             .one()
         )

@@ -65,10 +65,14 @@ def complete_task(
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TaskModel:
-    task = db.query(TaskModel).filter(
-        TaskModel.id == task_id,
-        TaskModel.user_id == current_user.id,
-    ).first()
+    task = (
+        db.query(TaskModel)
+        .filter(
+            TaskModel.id == task_id,
+            TaskModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -86,10 +90,14 @@ def delete_task(
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> None:
-    task = db.query(TaskModel).filter(
-        TaskModel.id == task_id,
-        TaskModel.user_id == current_user.id,
-    ).first()
+    task = (
+        db.query(TaskModel)
+        .filter(
+            TaskModel.id == task_id,
+            TaskModel.user_id == current_user.id,
+        )
+        .first()
+    )
 
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")

@@ -82,7 +82,6 @@ def test_parse_expense_with_unrecognized_category():
     assert result["category"] == "Outros"
 
 
-
 @pytest.fixture
 def created_whatsapp_message_ids():
     message_ids = []
@@ -93,15 +92,11 @@ def created_whatsapp_message_ids():
         with SessionLocal() as db:
             messages = (
                 db.query(WhatsAppMessageModel)
-                .filter(
-                    WhatsAppMessageModel.message_id.in_(message_ids)
-                )
+                .filter(WhatsAppMessageModel.message_id.in_(message_ids))
                 .all()
             )
             transaction_ids = [
-                message.transaction_id
-                for message in messages
-                if message.transaction_id
+                message.transaction_id for message in messages if message.transaction_id
             ]
 
             db.execute(
@@ -199,17 +194,11 @@ def test_process_incoming_message_does_not_duplicate_transaction(
         assert second_result["duplicate"] is True
         assert second_result["status"] == "processed"
         assert second_result["transaction"] is not None
-        assert (
-            second_result["transaction"].id
-            == first_result["transaction"].id
-        )
+        assert second_result["transaction"].id == first_result["transaction"].id
 
         count = (
             db.query(TransactionModel)
-            .filter(
-                TransactionModel.id
-                == first_result["transaction"].id
-            )
+            .filter(TransactionModel.id == first_result["transaction"].id)
             .count()
         )
         assert count == 1

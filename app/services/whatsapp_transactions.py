@@ -7,9 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import TransactionModel, WhatsAppMessageModel
 
-AMOUNT_PATTERN = (
-    r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2}|\.\d{1,2})?"
-)
+AMOUNT_PATTERN = r"(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2}|\.\d{1,2})?"
 
 MESSAGE_PATTERN = re.compile(
     rf"^\s*"
@@ -62,23 +60,52 @@ def _infer_category(description: str, transaction_type: str) -> str:
 
     categories = {
         "Alimentação": (
-            "almoço", "almoco", "jantar", "lanche", "restaurante",
-            "mercado", "supermercado", "comida", "café", "cafe",
+            "almoço",
+            "almoco",
+            "jantar",
+            "lanche",
+            "restaurante",
+            "mercado",
+            "supermercado",
+            "comida",
+            "café",
+            "cafe",
         ),
         "Transporte": (
-            "uber", "ônibus", "onibus", "gasolina", "combustível",
-            "combustivel", "metrô", "metro", "transporte",
+            "uber",
+            "ônibus",
+            "onibus",
+            "gasolina",
+            "combustível",
+            "combustivel",
+            "metrô",
+            "metro",
+            "transporte",
         ),
         "Saúde": (
-            "farmácia", "farmacia", "remédio", "remedio", "médico",
-            "medico", "consulta",
+            "farmácia",
+            "farmacia",
+            "remédio",
+            "remedio",
+            "médico",
+            "medico",
+            "consulta",
         ),
         "Moradia": (
-            "aluguel", "energia", "água", "agua", "luz", "internet",
+            "aluguel",
+            "energia",
+            "água",
+            "agua",
+            "luz",
+            "internet",
         ),
         "Lazer": ("cinema", "show", "viagem", "jogo"),
         "Educação": (
-            "curso", "livro", "faculdade", "escola", "treinamento",
+            "curso",
+            "livro",
+            "faculdade",
+            "escola",
+            "treinamento",
         ),
     }
 
@@ -131,7 +158,6 @@ def parse_transaction_message(text: str) -> dict | None:
     }
 
 
-
 def process_incoming_message(
     db: Session,
     *,
@@ -176,11 +202,7 @@ def process_incoming_message(
 
     message_text = text if message_type == "text" else None
 
-    parsed = (
-        parse_transaction_message(message_text)
-        if message_text
-        else None
-    )
+    parsed = parse_transaction_message(message_text) if message_text else None
 
     record = WhatsAppMessageModel(
         user_id=user_id,

@@ -42,14 +42,8 @@ def main():
         )
 
     print(f"Data de processamento: {result['processed_date']}")
-    print(
-        "Recorrências processadas: "
-        f"{result['recurrences_processed']}"
-    )
-    print(
-        "Movimentações criadas: "
-        f"{result['transactions_created']}"
-    )
+    print(f"Recorrências processadas: {result['recurrences_processed']}")
+    print(f"Movimentações criadas: {result['transactions_created']}")
 
 
 if __name__ == "__main__":

@@ -67,8 +67,7 @@ def process_due_recurrences(
         query = query.filter(RecurringTransactionModel.id == recurrence_id)
 
     recurrences = (
-        query
-        .order_by(RecurringTransactionModel.next_run_date.asc())
+        query.order_by(RecurringTransactionModel.next_run_date.asc())
         .with_for_update()
         .all()
     )
@@ -80,10 +79,7 @@ def process_due_recurrences(
         for recurrence in recurrences:
             recurrences_processed += 1
 
-            while (
-                recurrence.active
-                and recurrence.next_run_date <= reference_date
-            ):
+            while recurrence.active and recurrence.next_run_date <= reference_date:
                 occurrence_date = recurrence.next_run_date
 
                 if (

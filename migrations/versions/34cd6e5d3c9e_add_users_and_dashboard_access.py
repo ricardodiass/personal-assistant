@@ -122,7 +122,7 @@ def upgrade() -> None:
         op.execute(
             sa.text(
                 f'UPDATE "{table_name}" '
-                'SET user_id = :initial_user_id '
+                "SET user_id = :initial_user_id "
                 "WHERE user_id IS NULL"
             ).bindparams(initial_user_id="default")
         )
