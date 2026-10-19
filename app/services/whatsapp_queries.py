@@ -49,6 +49,14 @@ PREVIOUS_MONTH_EXPENSE_COMMANDS = {
     "despesas do mes passado",
 }
 
+TODAY_EXPENSE_COMMANDS = {
+    "gastos de hoje",
+    "gastos hoje",
+    "despesas de hoje",
+    "despesas hoje",
+    "quanto gastei hoje",
+}
+
 THIS_WEEK_EXPENSE_COMMANDS = {
     "gastos desta semana",
     "despesas desta semana",
@@ -83,6 +91,9 @@ def parse_financial_query(text: str | None) -> str | None:
 
     if command in PREVIOUS_MONTH_EXPENSE_COMMANDS:
         return "expenses_previous_month"
+
+    if command in TODAY_EXPENSE_COMMANDS:
+        return "expenses_today"
 
     if command in THIS_WEEK_EXPENSE_COMMANDS:
         return "expenses_this_week"
@@ -208,6 +219,49 @@ def build_financial_query_reply(
         reference_date = get_previous_month_date(reference_date)
         if query_type == "expenses_previous_month":
             query_type = "expenses"
+
+    if query_type == "expenses_today":
+        rows = (
+            db.query(
+                TransactionModel.category,
+                func.sum(TransactionModel.amount).label("total"),
+            )
+            .filter(
+                TransactionModel.user_id == user_id,
+                TransactionModel.type == "despesa",
+                TransactionModel.transaction_date == reference_date,
+            )
+            .group_by(TransactionModel.category)
+            .order_by(
+                func.sum(TransactionModel.amount).desc(),
+                TransactionModel.category.asc(),
+            )
+            .all()
+        )
+
+        total_expenses = sum(
+            (total or Decimal("0.00") for _, total in rows),
+            Decimal("0.00"),
+        )
+        day_label = reference_date.strftime("%d/%m/%Y")
+
+        lines = [
+            f"💸 Gastos de hoje ({day_label})",
+            "",
+            f"Total de despesas: {format_brl(total_expenses)}",
+        ]
+
+        if rows:
+            lines.extend(["", "Por categoria:"])
+            for category, total in rows[:10]:
+                lines.append(f"• {category}: {format_brl(total)}")
+
+            if len(rows) > 10:
+                lines.append("• Demais categorias: consulte o painel.")
+        else:
+            lines.extend(["", "Nenhuma despesa registrada hoje."])
+
+        return "\n".join(lines)
 
     if query_type == "expenses_this_week":
         start_date = reference_date - timedelta(days=reference_date.weekday())

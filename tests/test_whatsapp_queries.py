@@ -531,3 +531,94 @@ def test_this_week_expenses_reply_only_includes_expenses_in_week():
                     )
                 )
             db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("gastos de hoje", "expenses_today"),
+        ("GASTOS HOJE", "expenses_today"),
+        ("despesas de hoje", "expenses_today"),
+        ("quanto gastei hoje?", "expenses_today"),
+    ],
+)
+def test_parse_today_expense_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_today_expenses_reply_excludes_other_dates_and_income():
+    reference_date = date(2096, 7, 15)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    type="despesa",
+                    description="Compra de hoje",
+                    amount=Decimal("40.00"),
+                    category="Alimentação",
+                    transaction_date=reference_date,
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Outra compra de hoje",
+                    amount=Decimal("12.00"),
+                    category="Alimentação",
+                    transaction_date=reference_date,
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Compra de ontem",
+                    amount=Decimal("90.00"),
+                    category="Ontem",
+                    transaction_date=reference_date - timedelta(days=1),
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Compra de amanhã",
+                    amount=Decimal("70.00"),
+                    category="Amanhã",
+                    transaction_date=reference_date + timedelta(days=1),
+                ),
+                TransactionModel(
+                    type="receita",
+                    description="Receita de hoje",
+                    amount=Decimal("100.00"),
+                    category="Receita de teste",
+                    transaction_date=reference_date,
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(transaction.id for transaction in transactions)
+            db.commit()
+
+            query_type = parse_financial_query("quanto gastei hoje?")
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Gastos de hoje (15/07/2096)" in reply
+            assert "Total de despesas: R$ 52,00" in reply
+            assert "Alimentação: R$ 52,00" in reply
+            assert "Ontem" not in reply
+            assert "Amanhã" not in reply
+            assert "R$ 90,00" not in reply
+            assert "R$ 70,00" not in reply
+            assert "R$ 100,00" not in reply
+            assert "\n" in reply
+
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
