@@ -77,11 +77,18 @@ def parse_financial_query(text: str | None) -> str | None:
     if command in PREVIOUS_MONTH_EXPENSE_COMMANDS:
         return "expenses_previous_month"
 
+    previous_month_category = command.endswith(" no mes passado")
+    category_command = (
+        command.removesuffix(" no mes passado") if previous_month_category else command
+    )
+
     for pattern in CATEGORY_EXPENSE_QUERY_PATTERNS:
-        match = pattern.fullmatch(command)
+        match = pattern.fullmatch(category_command)
         if match:
             category = match.group(1).strip()
             if category:
+                if previous_month_category:
+                    return f"expenses_category_previous_month:{category}"
                 return f"expenses_category:{category}"
 
     if command in EXPENSE_COMMANDS:
@@ -177,14 +184,20 @@ def build_financial_query_reply(
     """Monta a resposta textual para um comando financeiro reconhecido."""
     reference_date = reference_date or date.today()
     requested_category = None
+    category_previous_month = False
 
-    if query_type.startswith("expenses_category:"):
+    if query_type.startswith("expenses_category_previous_month:"):
+        requested_category = query_type.partition(":")[2]
+        query_type = "expenses_category"
+        category_previous_month = True
+    elif query_type.startswith("expenses_category:"):
         requested_category = query_type.partition(":")[2]
         query_type = "expenses_category"
 
-    if query_type == "expenses_previous_month":
+    if query_type == "expenses_previous_month" or category_previous_month:
         reference_date = get_previous_month_date(reference_date)
-        query_type = "expenses"
+        if query_type == "expenses_previous_month":
+            query_type = "expenses"
 
     totals = get_month_totals(db, user_id, reference_date)
 
@@ -224,9 +237,7 @@ def build_financial_query_reply(
             )
 
         category, total = matching_category
-        return (
-            f"💸 Gastos com {category} — {month_label}\\n\\nTotal: {format_brl(total)}"
-        )
+        return f"💸 Gastos com {category} — {month_label}\n\nTotal: {format_brl(total)}"
 
     if query_type == "summary":
         return (

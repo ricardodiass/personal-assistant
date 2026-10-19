@@ -318,3 +318,116 @@ def test_category_expense_reply_only_sums_requested_category():
                     )
                 )
             db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (
+            "Quanto gastei com alimentação no mês passado?",
+            "expenses_category_previous_month:alimentacao",
+        ),
+        (
+            "Gastos com Transporte no mês passado",
+            "expenses_category_previous_month:transporte",
+        ),
+        (
+            "despesas com MORADIA no mes passado!",
+            "expenses_category_previous_month:moradia",
+        ),
+    ],
+)
+def test_parse_previous_month_category_expense_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_previous_month_category_expenses_reply_uses_previous_month():
+    reference_date = date(2096, 7, 15)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            previous_expense = TransactionModel(
+                type="despesa",
+                description="Alimentação do mês anterior",
+                amount=Decimal("80.00"),
+                category="Alimentação",
+                transaction_date=date(2096, 6, 10),
+            )
+            current_expense = TransactionModel(
+                type="despesa",
+                description="Alimentação do mês atual",
+                amount=Decimal("35.00"),
+                category="Alimentação",
+                transaction_date=date(2096, 7, 10),
+            )
+            db.add_all([previous_expense, current_expense])
+            db.flush()
+            transaction_ids.extend([previous_expense.id, current_expense.id])
+            db.commit()
+
+            query_type = parse_financial_query(
+                "Quanto gastei com alimentação no mês passado?"
+            )
+            reply = build_financial_query_reply(
+                db, "default", query_type, reference_date
+            )
+
+            assert "Gastos com Alimentação — Junho de 2096" in reply
+            assert "Total: R$ 80,00" in reply
+            assert "R$ 35,00" not in reply
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
+
+
+def test_previous_month_category_expenses_handles_january_year_rollover():
+    reference_date = date(2096, 1, 15)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            december_expense = TransactionModel(
+                type="despesa",
+                description="Alimentação de dezembro",
+                amount=Decimal("95.00"),
+                category="Alimentação",
+                transaction_date=date(2095, 12, 10),
+            )
+            january_expense = TransactionModel(
+                type="despesa",
+                description="Alimentação de janeiro",
+                amount=Decimal("18.00"),
+                category="Alimentação",
+                transaction_date=date(2096, 1, 10),
+            )
+            db.add_all([december_expense, january_expense])
+            db.flush()
+            transaction_ids.extend([december_expense.id, january_expense.id])
+            db.commit()
+
+            query_type = parse_financial_query(
+                "Quanto gastei com alimentação no mês passado?"
+            )
+            reply = build_financial_query_reply(
+                db, "default", query_type, reference_date
+            )
+
+            assert "Gastos com Alimentação — Dezembro de 2095" in reply
+            assert "Total: R$ 95,00" in reply
+            assert "R$ 18,00" not in reply
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
