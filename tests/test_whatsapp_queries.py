@@ -622,3 +622,77 @@ def test_today_expenses_reply_excludes_other_dates_and_income():
                     )
                 )
             db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("gastos de ontem", "expenses_yesterday"),
+        ("GASTOS ONTEM", "expenses_yesterday"),
+        ("despesas de ontem", "expenses_yesterday"),
+        ("quanto gastei ontem?", "expenses_yesterday"),
+    ],
+)
+def test_parse_yesterday_expense_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_yesterday_expenses_reply_handles_year_boundary():
+    reference_date = date(2096, 1, 1)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    type="despesa",
+                    description="Despesa de ontem",
+                    amount=Decimal("25.00"),
+                    category="Alimentação",
+                    transaction_date=date(2095, 12, 31),
+                ),
+                TransactionModel(
+                    type="despesa",
+                    description="Despesa de hoje",
+                    amount=Decimal("60.00"),
+                    category="Transporte",
+                    transaction_date=reference_date,
+                ),
+                TransactionModel(
+                    type="receita",
+                    description="Receita de ontem",
+                    amount=Decimal("100.00"),
+                    category="Receita de teste",
+                    transaction_date=date(2095, 12, 31),
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(transaction.id for transaction in transactions)
+            db.commit()
+
+            query_type = parse_financial_query("quanto gastei ontem?")
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Gastos de ontem (31/12/2095)" in reply
+            assert "Total de despesas: R$ 25,00" in reply
+            assert "Alimentação: R$ 25,00" in reply
+            assert "R$ 60,00" not in reply
+            assert "R$ 100,00" not in reply
+            assert "Transporte" not in reply
+
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()

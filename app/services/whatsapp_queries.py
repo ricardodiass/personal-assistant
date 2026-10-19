@@ -57,6 +57,14 @@ TODAY_EXPENSE_COMMANDS = {
     "quanto gastei hoje",
 }
 
+YESTERDAY_EXPENSE_COMMANDS = {
+    "gastos de ontem",
+    "gastos ontem",
+    "despesas de ontem",
+    "despesas ontem",
+    "quanto gastei ontem",
+}
+
 THIS_WEEK_EXPENSE_COMMANDS = {
     "gastos desta semana",
     "despesas desta semana",
@@ -94,6 +102,9 @@ def parse_financial_query(text: str | None) -> str | None:
 
     if command in TODAY_EXPENSE_COMMANDS:
         return "expenses_today"
+
+    if command in YESTERDAY_EXPENSE_COMMANDS:
+        return "expenses_yesterday"
 
     if command in THIS_WEEK_EXPENSE_COMMANDS:
         return "expenses_this_week"
@@ -204,6 +215,12 @@ def build_financial_query_reply(
 ) -> str:
     """Monta a resposta textual para um comando financeiro reconhecido."""
     reference_date = reference_date or date.today()
+    is_yesterday = query_type == "expenses_yesterday"
+
+    if is_yesterday:
+        reference_date -= timedelta(days=1)
+        query_type = "expenses_today"
+
     requested_category = None
     category_previous_month = False
 
@@ -244,9 +261,10 @@ def build_financial_query_reply(
             Decimal("0.00"),
         )
         day_label = reference_date.strftime("%d/%m/%Y")
+        period_label = "ontem" if is_yesterday else "hoje"
 
         lines = [
-            f"💸 Gastos de hoje ({day_label})",
+            f"💸 Gastos de {period_label} ({day_label})",
             "",
             f"Total de despesas: {format_brl(total_expenses)}",
         ]
@@ -259,7 +277,7 @@ def build_financial_query_reply(
             if len(rows) > 10:
                 lines.append("• Demais categorias: consulte o painel.")
         else:
-            lines.extend(["", "Nenhuma despesa registrada hoje."])
+            lines.extend(["", f"Nenhuma despesa registrada {period_label}."])
 
         return "\n".join(lines)
 
