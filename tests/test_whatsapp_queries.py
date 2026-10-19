@@ -784,3 +784,110 @@ def test_category_expense_replies_use_requested_day():
                     )
                 )
             db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (
+            "Quanto gastei com alimentação nesta semana?",
+            "expenses_category_this_week:alimentacao",
+        ),
+        (
+            "Gastos com Transporte esta semana",
+            "expenses_category_this_week:transporte",
+        ),
+        (
+            "despesas com MORADIA nessa semana",
+            "expenses_category_this_week:moradia",
+        ),
+    ],
+)
+def test_parse_this_week_category_expense_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_this_week_category_expenses_reply_only_sums_requested_category():
+    reference_date = date(2096, 7, 15)
+    start_date = reference_date - timedelta(days=reference_date.weekday())
+    transaction_ids = []
+
+    category = f"Alimentacao{uuid4().hex[:8]}"
+    other_category = f"Transporte{uuid4().hex[:8]}"
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Compra no início da semana",
+                    amount=Decimal("40.00"),
+                    category=category,
+                    transaction_date=start_date,
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Compra durante a semana",
+                    amount=Decimal("22.00"),
+                    category=category,
+                    transaction_date=reference_date,
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Transporte durante a semana",
+                    amount=Decimal("30.00"),
+                    category=other_category,
+                    transaction_date=reference_date,
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa anterior à semana",
+                    amount=Decimal("90.00"),
+                    category=category,
+                    transaction_date=start_date - timedelta(days=1),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="receita",
+                    description="Receita durante a semana",
+                    amount=Decimal("100.00"),
+                    category=category,
+                    transaction_date=reference_date,
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(transaction.id for transaction in transactions)
+            db.commit()
+
+            query_type = parse_financial_query(
+                f"Quanto gastei com {category} nesta semana?"
+            )
+
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Gastos com" in reply
+            assert "Total: R$ 62,00" in reply
+            assert "R$ 30,00" not in reply
+            assert "R$ 90,00" not in reply
+            assert "R$ 100,00" not in reply
+
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
