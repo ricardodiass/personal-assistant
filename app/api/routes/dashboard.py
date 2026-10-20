@@ -47,6 +47,15 @@ class DashboardBudget(BaseModel):
     ]
 
 
+class MonthlyComparison(BaseModel):
+    year: int
+    month: int
+    total_receitas: Decimal
+    total_despesas: Decimal
+    total_aportes: Decimal
+    saldo: Decimal
+
+
 class MonthlyDashboardResponse(BaseModel):
     year: int
     month: int
@@ -54,6 +63,7 @@ class MonthlyDashboardResponse(BaseModel):
     total_despesas: Decimal
     total_aportes: Decimal
     saldo: Decimal
+    comparativo_mes_anterior: MonthlyComparison
     gastos_por_categoria: list[CategorySummary]
     orcamentos: list[DashboardBudget]
 
@@ -104,6 +114,53 @@ def monthly_dashboard(
         FinancialContributionModel.contribution_date >= start_date,
         FinancialContributionModel.contribution_date < end_date,
     ).scalar() or Decimal("0.00")
+
+    # Calcula os indicadores do mês anterior, incluindo a virada do ano.
+    if month == 1:
+        previous_year = year - 1
+        previous_month = 12
+    else:
+        previous_year = year
+        previous_month = month - 1
+
+    previous_start_date = date(previous_year, previous_month, 1)
+    previous_end_date = start_date
+
+    previous_totals = (
+        db.query(
+            TransactionModel.type,
+            func.sum(TransactionModel.amount),
+        )
+        .filter(
+            TransactionModel.user_id == current_user.id,
+            TransactionModel.transaction_date >= previous_start_date,
+            TransactionModel.transaction_date < previous_end_date,
+        )
+        .group_by(TransactionModel.type)
+        .all()
+    )
+
+    previous_total_receitas = Decimal("0.00")
+    previous_total_despesas = Decimal("0.00")
+
+    for transaction_type, total in previous_totals:
+        if transaction_type == "receita":
+            previous_total_receitas = total or Decimal("0.00")
+        elif transaction_type == "despesa":
+            previous_total_despesas = total or Decimal("0.00")
+
+    previous_total_aportes = db.query(func.sum(FinancialContributionModel.amount)).join(
+        FinancialGoalModel,
+        FinancialContributionModel.goal_id == FinancialGoalModel.id,
+    ).filter(
+        FinancialGoalModel.user_id == current_user.id,
+        FinancialContributionModel.contribution_date >= previous_start_date,
+        FinancialContributionModel.contribution_date < previous_end_date,
+    ).scalar() or Decimal("0.00")
+
+    previous_saldo = (
+        previous_total_receitas - previous_total_despesas - previous_total_aportes
+    )
 
     # Gastos agrupados por categoria.
     category_rows = (
@@ -183,6 +240,14 @@ def monthly_dashboard(
         "total_despesas": total_despesas,
         "total_aportes": total_aportes,
         "saldo": total_receitas - total_despesas - total_aportes,
+        "comparativo_mes_anterior": {
+            "year": previous_year,
+            "month": previous_month,
+            "total_receitas": previous_total_receitas,
+            "total_despesas": previous_total_despesas,
+            "total_aportes": previous_total_aportes,
+            "saldo": previous_saldo,
+        },
         "gastos_por_categoria": gastos_por_categoria,
         "orcamentos": orcamentos,
     }

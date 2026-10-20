@@ -90,6 +90,32 @@ def test_monthly_dashboard(created_records):
     assert food.status_code == 201
     assert transport.status_code == 201
 
+    # Registra movimentações no mês anterior para testar a comparação.
+    previous_income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Salário mês anterior teste painel",
+            "amount": "2800.00",
+            "category": "SalarioAnteriorPainelTeste",
+            "transaction_date": "2097-05-05",
+        },
+        created_records,
+    )
+
+    previous_expense = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Aluguel mês anterior teste painel",
+            "amount": "400.00",
+            "category": "AluguelAnteriorPainelTeste",
+            "transaction_date": "2097-05-10",
+        },
+        created_records,
+    )
+
+    assert previous_income.status_code == 201
+    assert previous_expense.status_code == 201
+
     # Define os limites das duas categorias.
     food_budget = create_budget(
         {
@@ -129,6 +155,13 @@ def test_monthly_dashboard(created_records):
     assert Decimal(data["total_despesas"]) == Decimal("350.00")
     assert Decimal(data["saldo"]) == Decimal("2650.00")
 
+    comparison = data["comparativo_mes_anterior"]
+    assert comparison["year"] == 2097
+    assert comparison["month"] == 5
+    assert Decimal(comparison["total_receitas"]) == Decimal("2800.00")
+    assert Decimal(comparison["total_despesas"]) == Decimal("400.00")
+    assert Decimal(comparison["saldo"]) == Decimal("2400.00")
+
     # Gastos por categoria, do maior para o menor.
     categories = data["gastos_por_categoria"]
 
@@ -151,6 +184,48 @@ def test_monthly_dashboard(created_records):
     transport_status = budgets["TransportePainelTeste"]
     assert transport_status["status"] == "limite_atingido"
     assert Decimal(transport_status["valor_restante"]) == Decimal("0.00")
+
+
+def test_monthly_dashboard_comparison_handles_year_boundary(created_records):
+    previous_income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita comparação dezembro",
+            "amount": "1200.00",
+            "category": "ComparacaoReceitaDezembro",
+            "transaction_date": "2096-12-05",
+        },
+        created_records,
+    )
+
+    previous_expense = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Despesa comparação dezembro",
+            "amount": "300.00",
+            "category": "ComparacaoDespesaDezembro",
+            "transaction_date": "2096-12-10",
+        },
+        created_records,
+    )
+
+    assert previous_income.status_code == 201
+    assert previous_expense.status_code == 201
+
+    response = client.get(
+        "/dashboard/monthly",
+        params={"year": 2097, "month": 1},
+    )
+
+    assert response.status_code == 200
+
+    comparison = response.json()["comparativo_mes_anterior"]
+
+    assert comparison["year"] == 2096
+    assert comparison["month"] == 12
+    assert Decimal(comparison["total_receitas"]) == Decimal("1200.00")
+    assert Decimal(comparison["total_despesas"]) == Decimal("300.00")
+    assert Decimal(comparison["saldo"]) == Decimal("900.00")
 
 
 def test_monthly_dashboard_without_transactions():

@@ -10,6 +10,19 @@ const expensesElement = document.getElementById("total-expenses");
 const contributionsElement = document.getElementById("total-contributions");
 const balanceElement = document.getElementById("monthly-balance");
 
+const incomeComparisonElement = document.getElementById(
+    "income-month-comparison",
+);
+const expensesComparisonElement = document.getElementById(
+    "expenses-month-comparison",
+);
+const contributionsComparisonElement = document.getElementById(
+    "contributions-month-comparison",
+);
+const balanceComparisonElement = document.getElementById(
+    "balance-month-comparison",
+);
+
 const financialIncomeUsage = document.getElementById(
     "financial-income-usage",
 );
@@ -871,6 +884,35 @@ async function loadMonthlyHistory(year, month) {
     }
 }
 
+function renderMonthlyComparison(element, currentValue, previousValue, inverse = false) {
+    const current = Number(currentValue ?? 0);
+    const previous = Number(previousValue ?? 0);
+
+    element.className = "metric-comparison";
+
+    if (current === previous) {
+        element.textContent = "Sem variação em relação ao mês anterior";
+        element.classList.add("neutral");
+        return;
+    }
+
+    if (previous === 0) {
+        element.textContent =
+            `Sem base percentual (mês anterior: ${formatCurrency(previous)})`;
+        element.classList.add("neutral");
+        return;
+    }
+
+    const difference = current - previous;
+    const percentage = Math.abs(difference / Math.abs(previous)) * 100;
+    const direction = difference > 0 ? "↑" : "↓";
+    const isPositive = inverse ? difference < 0 : difference > 0;
+
+    element.textContent =
+        `${direction} ${formatPercentage(percentage)} em relação ao mês anterior`;
+    element.classList.add(isPositive ? "positive" : "negative");
+}
+
 function renderDashboard(data) {
     const income = Number(data.total_receitas || 0);
     const expenses = Number(data.total_despesas || 0);
@@ -885,6 +927,30 @@ function renderDashboard(data) {
     balanceElement.style.color = balance < 0
         ? "var(--red)"
         : "var(--green)";
+
+    const previous = data.comparativo_mes_anterior || {};
+
+    renderMonthlyComparison(
+        incomeComparisonElement,
+        income,
+        previous.total_receitas,
+    );
+    renderMonthlyComparison(
+        expensesComparisonElement,
+        expenses,
+        previous.total_despesas,
+        true,
+    );
+    renderMonthlyComparison(
+        contributionsComparisonElement,
+        contributions,
+        previous.total_aportes,
+    );
+    renderMonthlyComparison(
+        balanceComparisonElement,
+        balance,
+        previous.saldo,
+    );
 
     renderFinancialInsights(income, expenses, balance);
 

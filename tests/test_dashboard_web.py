@@ -19,7 +19,7 @@ def test_dashboard_css_loads():
     response = client.get("/static/css/dashboard.css")
 
     assert response.status_code == 200
-    assert "--primary: #6558e8" in response.text
+    assert "--primary: #5145cd" in response.text
 
 
 def test_dashboard_javascript_loads():

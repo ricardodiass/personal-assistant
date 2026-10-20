@@ -1,20 +1,20 @@
 :root {
     color-scheme: light;
-    --background: #f4f6fa;
+    --background: #f7f8fc;
     --surface: #ffffff;
-    --sidebar: #111827;
-    --sidebar-muted: #9ca3af;
+    --sidebar: #101827;
+    --sidebar-muted: #a5adbd;
     --text: #172033;
-    --muted: #7b8497;
-    --border: #e8ebf2;
-    --primary: #6558e8;
-    --primary-light: #eeecff;
-    --green: #138a62;
-    --green-light: #e6f7ef;
-    --red: #d94b5b;
-    --red-light: #fff0f1;
-    --radius: 16px;
-    --shadow: 0 5px 24px rgb(23 32 51 / 4%);
+    --muted: #667085;
+    --border: #e7ebf2;
+    --primary: #5b55d6;
+    --primary-light: #efeeff;
+    --green: #16845b;
+    --green-light: #e7f6ee;
+    --red: #d14f60;
+    --red-light: #fff0f2;
+    --radius: 14px;
+    --shadow: 0 8px 24px rgb(23 32 51 / 4%);
 }
 
 * {
@@ -130,11 +130,11 @@ a {
 
 .nav-item {
     display: flex;
-    min-height: 41px;
+    min-height: 40px;
     align-items: center;
     gap: 10px;
     padding: 0 11px;
-    border-radius: 8px;
+    border-radius: 10px;
     color: var(--sidebar-muted);
     font-size: 12px;
     line-height: 1.4;
@@ -188,15 +188,15 @@ a {
     max-width: 1800px;
     min-width: 0;
     margin-left: 245px;
-    padding: 38px 42px 24px;
+    padding: 32px 36px 28px;
 }
 
 .page-header {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
-    gap: 28px;
-    margin-bottom: 24px;
+    gap: 24px;
+    margin-bottom: 28px;
 }
 
 .eyebrow {
@@ -315,13 +315,13 @@ a:focus-visible {
 .metrics-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 18px;
-    margin-bottom: 22px;
+    gap: 16px;
+    margin-bottom: 24px;
 }
 
 .metric-card {
     min-width: 0;
-    padding: 24px;
+    padding: 22px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
@@ -365,10 +365,10 @@ a:focus-visible {
 }
 
 .metric-value {
-    margin: 18px 0 6px;
-    font-size: clamp(21px, 2.4vw, 30px);
+    margin: 16px 0 6px;
+    font-size: clamp(20px, 2.2vw, 28px);
     font-weight: 750;
-    letter-spacing: -1px;
+    letter-spacing: -.8px;
     line-height: 1.2;
     overflow-wrap: anywhere;
 }
@@ -377,6 +377,27 @@ a:focus-visible {
     margin: 0;
     color: var(--muted);
     font-size: 11px;
+}
+
+.metric-comparison {
+    min-height: 2.6em;
+    margin: 8px 0 0;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.metric-comparison.positive {
+    color: var(--green);
+}
+
+.metric-comparison.negative {
+    color: var(--red);
+}
+
+.metric-comparison.neutral {
+    color: var(--muted);
 }
 
 .content-grid {
@@ -388,7 +409,7 @@ a:focus-visible {
 
 .panel {
     min-width: 0;
-    padding: 25px;
+    padding: 24px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
@@ -401,7 +422,7 @@ a:focus-visible {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 26px;
+    margin-bottom: 22px;
 }
 
 .panel-header .eyebrow {
@@ -584,6 +605,10 @@ h2 {
 
     .period-fields {
         flex-wrap: wrap;
+    }
+
+    .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .content-grid {
@@ -1074,8 +1099,8 @@ h2 {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
-    gap: 22px;
-    margin-bottom: 22px;
+    gap: 18px;
+    margin-bottom: 24px;
 }
 
 .chart-panel {
@@ -1724,5 +1749,302 @@ h2 {
     .financial-goal-actions button,
     .financial-contribution-actions button {
         flex: 1 1 auto;
+    }
+}
+
+/* Redesign visual: dashboard financeiro profissional */
+:root {
+    --background: #f1f4f9;
+    --surface: #ffffff;
+    --sidebar: #111827;
+    --sidebar-muted: #aab4c5;
+    --text: #172033;
+    --muted: #667085;
+    --border: #e4e9f2;
+    --primary: #5145cd;
+    --primary-light: #eeecff;
+    --green: #16845b;
+    --green-light: #e7f6ee;
+    --red: #d14f60;
+    --red-light: #fff0f2;
+    --radius: 16px;
+    --shadow: 0 6px 22px rgb(22 34 55 / 5%);
+}
+
+body {
+    background: var(--background);
+}
+
+.sidebar {
+    padding-top: 26px;
+    border-right: 1px solid rgb(255 255 255 / 5%);
+}
+
+.brand-icon {
+    border-radius: 12px;
+    background: #5145cd;
+    box-shadow: 0 5px 14px rgb(81 69 205 / 30%);
+}
+
+.navigation {
+    gap: 5px;
+    margin-top: 30px;
+}
+
+.nav-label {
+    margin-top: 20px;
+    color: #8793a8;
+    font-size: 9px;
+    letter-spacing: 1.3px;
+}
+
+.nav-item {
+    min-height: 42px;
+    border-radius: 9px;
+    font-size: 12px;
+}
+
+.nav-item:hover {
+    background: rgb(255 255 255 / 7%);
+}
+
+.nav-item.active {
+    background: #302d50;
+    box-shadow: inset 3px 0 #8b83ff;
+}
+
+.main-content {
+    padding: 32px 36px;
+}
+
+.page-header {
+    align-items: center;
+    margin-bottom: 26px;
+    padding: 26px 28px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.page-header .eyebrow {
+    margin-bottom: 9px;
+}
+
+h1 {
+    font-size: clamp(28px, 2.5vw, 35px);
+    letter-spacing: -1.2px;
+}
+
+.subtitle {
+    line-height: 1.6;
+}
+
+.period-control label {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.period-fields select,
+.period-fields input {
+    border-color: var(--border);
+    border-radius: 10px;
+    background: #fafbfe;
+}
+
+.metrics-grid {
+    gap: 18px;
+    margin-bottom: 26px;
+}
+
+.metric-card {
+    position: relative;
+    overflow: hidden;
+    padding: 23px 21px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.metric-card::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--primary);
+    content: "";
+}
+
+.metric-card:nth-child(1)::before {
+    background: var(--green);
+}
+
+.metric-card:nth-child(2)::before {
+    background: var(--red);
+}
+
+.metric-card:nth-child(3)::before {
+    background: #d6a044;
+}
+
+.metric-card:nth-child(4)::before {
+    background: var(--primary);
+}
+
+.metric-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgb(22 34 55 / 8%);
+}
+
+.metric-heading {
+    color: #596579;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.metric-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+}
+
+.metric-value {
+    margin-top: 19px;
+    font-size: clamp(22px, 2vw, 29px);
+    letter-spacing: -1px;
+    font-variant-numeric: tabular-nums;
+}
+
+.metric-description {
+    min-height: 1.5em;
+    color: #788397;
+    font-size: 11px;
+}
+
+.metric-comparison {
+    margin-top: 10px;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.panel {
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.panel-header {
+    margin-bottom: 23px;
+}
+
+.panel-header h2 {
+    font-size: 18px;
+    letter-spacing: -.45px;
+}
+
+.panel-symbol {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: #f0efff;
+    color: var(--primary);
+}
+
+.charts-grid {
+    gap: 20px;
+}
+
+.chart-panel {
+    min-height: 350px;
+}
+
+.chart-category-track,
+.progress-track {
+    height: 8px;
+    background: #edf0f6;
+}
+
+.chart-category-fill {
+    border-radius: 99px;
+}
+
+.category-name,
+.budget-name,
+.chart-category-name {
+    color: #344054;
+}
+
+.transaction-history-panel,
+.financial-insights-panel,
+.transaction-form-panel,
+.recurring-transactions-panel {
+    scroll-margin-top: 20px;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+    border-radius: 10px;
+}
+
+.button-primary {
+    border-radius: 10px;
+    background: #5145cd;
+}
+
+.button-primary:hover {
+    background: #4338b5;
+}
+
+.empty-state {
+    border-color: #d8dfeb;
+    background: #fafbfe;
+}
+
+.page-footer {
+    color: #7b8497;
+}
+
+@media (min-width: 761px) and (max-width: 1150px) {
+    .main-content {
+        padding: 26px 24px;
+    }
+
+    .page-header {
+        padding: 23px;
+    }
+
+    .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .main-content {
+        padding: 20px 14px;
+    }
+
+    .page-header {
+        padding: 21px 18px;
+        border-radius: 15px;
+    }
+
+    .metrics-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .metric-card {
+        padding: 19px;
+    }
+
+    .metric-value {
+        margin-top: 13px;
+    }
+
+    .chart-panel {
+        min-height: 0;
     }
 }
