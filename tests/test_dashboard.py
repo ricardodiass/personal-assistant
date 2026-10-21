@@ -90,6 +90,32 @@ def test_monthly_dashboard(created_records):
     assert food.status_code == 201
     assert transport.status_code == 201
 
+    # Registra movimentações no mês anterior para testar a comparação.
+    previous_income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Salário mês anterior teste painel",
+            "amount": "2800.00",
+            "category": "SalarioAnteriorPainelTeste",
+            "transaction_date": "2097-05-05",
+        },
+        created_records,
+    )
+
+    previous_expense = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Aluguel mês anterior teste painel",
+            "amount": "400.00",
+            "category": "AluguelAnteriorPainelTeste",
+            "transaction_date": "2097-05-10",
+        },
+        created_records,
+    )
+
+    assert previous_income.status_code == 201
+    assert previous_expense.status_code == 201
+
     # Define os limites das duas categorias.
     food_budget = create_budget(
         {
@@ -129,6 +155,13 @@ def test_monthly_dashboard(created_records):
     assert Decimal(data["total_despesas"]) == Decimal("350.00")
     assert Decimal(data["saldo"]) == Decimal("2650.00")
 
+    comparison = data["comparativo_mes_anterior"]
+    assert comparison["year"] == 2097
+    assert comparison["month"] == 5
+    assert Decimal(comparison["total_receitas"]) == Decimal("2800.00")
+    assert Decimal(comparison["total_despesas"]) == Decimal("400.00")
+    assert Decimal(comparison["saldo"]) == Decimal("2400.00")
+
     # Gastos por categoria, do maior para o menor.
     categories = data["gastos_por_categoria"]
 
@@ -151,6 +184,48 @@ def test_monthly_dashboard(created_records):
     transport_status = budgets["TransportePainelTeste"]
     assert transport_status["status"] == "limite_atingido"
     assert Decimal(transport_status["valor_restante"]) == Decimal("0.00")
+
+
+def test_monthly_dashboard_comparison_handles_year_boundary(created_records):
+    previous_income = create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita comparação dezembro",
+            "amount": "1200.00",
+            "category": "ComparacaoReceitaDezembro",
+            "transaction_date": "2096-12-05",
+        },
+        created_records,
+    )
+
+    previous_expense = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Despesa comparação dezembro",
+            "amount": "300.00",
+            "category": "ComparacaoDespesaDezembro",
+            "transaction_date": "2096-12-10",
+        },
+        created_records,
+    )
+
+    assert previous_income.status_code == 201
+    assert previous_expense.status_code == 201
+
+    response = client.get(
+        "/dashboard/monthly",
+        params={"year": 2097, "month": 1},
+    )
+
+    assert response.status_code == 200
+
+    comparison = response.json()["comparativo_mes_anterior"]
+
+    assert comparison["year"] == 2096
+    assert comparison["month"] == 12
+    assert Decimal(comparison["total_receitas"]) == Decimal("1200.00")
+    assert Decimal(comparison["total_despesas"]) == Decimal("300.00")
+    assert Decimal(comparison["saldo"]) == Decimal("900.00")
 
 
 def test_monthly_dashboard_without_transactions():
@@ -277,3 +352,97 @@ def test_monthly_history_rejects_invalid_month():
         )
 
         assert response.status_code == 422
+
+@pytest.mark.parametrize(
+    ("period", "expected_labels"),
+    [
+        ("3", ["Nov/96", "Dez/96", "Jan/97"]),
+        (
+            "12",
+            [
+                "Fev/96", "Mar/96", "Abr/96", "Mai/96",
+                "Jun/96", "Jul/96", "Ago/96", "Set/96",
+                "Out/96", "Nov/96", "Dez/96", "Jan/97",
+            ],
+        ),
+    ],
+)
+def test_monthly_history_supports_configurable_periods(
+    created_records,
+    period,
+    expected_labels,
+):
+    response = client.get(
+        "/dashboard/history",
+        params={"year": 2097, "month": 1, "period": period},
+    )
+
+    assert response.status_code == 200
+    history = response.json()
+    assert [item["label"] for item in history] == expected_labels
+
+
+def test_monthly_history_supports_all_available_history(created_records):
+    response = create_transaction(
+        {
+            "type": "receita",
+            "description": "Receita histórica para gráfico completo",
+            "amount": "100.00",
+            "category": "HistoricoCompletoTeste",
+            "transaction_date": "2090-01-10",
+        },
+        created_records,
+    )
+
+    assert response.status_code == 201
+
+    history_response = client.get(
+        "/dashboard/history",
+        params={"year": 2097, "month": 1, "period": "all"},
+    )
+
+    assert history_response.status_code == 200
+    history = history_response.json()
+
+    assert history[-1]["label"] == "Jan/97"
+
+    # A base pode conter movimentações anteriores à criada neste teste.
+    # "Todo o histórico" deve incluí-las.
+    first = history[0]
+    assert (first["year"], first["month"]) <= (2090, 1)
+
+    expected_length = (
+        (history[-1]["year"] - first["year"]) * 12
+        + history[-1]["month"] - first["month"]
+        + 1
+    )
+    assert len(history) == expected_length
+
+    # Confirma que nenhum mês foi omitido no período.
+    for previous, current in zip(history, history[1:]):
+        next_month = 1 if previous["month"] == 12 else previous["month"] + 1
+        next_year = (
+            previous["year"] + 1
+            if previous["month"] == 12
+            else previous["year"]
+        )
+        assert (current["year"], current["month"]) == (
+            next_year,
+            next_month,
+        )
+
+    january_2090 = next(
+        item
+        for item in history
+        if item["year"] == 2090 and item["month"] == 1
+    )
+    assert Decimal(january_2090["total_receitas"]) >= Decimal("100.00")
+
+
+def test_monthly_history_rejects_invalid_period():
+    response = client.get(
+        "/dashboard/history",
+        params={"year": 2097, "month": 1, "period": "24"},
+    )
+
+    assert response.status_code == 422

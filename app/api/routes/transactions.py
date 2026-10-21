@@ -15,11 +15,17 @@ from fastapi import (
 )
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.models import TransactionModel, UserModel
+from app.models import (
+    BudgetModel,
+    RecurringTransactionModel,
+    TransactionModel,
+    UserModel,
+)
 
 router = APIRouter(
     prefix="/transactions",
@@ -663,3 +669,119 @@ def category_spending_summary(
         }
         for category, total_despesas, quantidade in results
     ]
+
+class CategoryRenameRequest(BaseModel):
+    current_category: str = Field(min_length=1, max_length=50)
+    new_category: str = Field(min_length=1, max_length=50)
+
+    @model_validator(mode="after")
+    def normalize_categories(self):
+        self.current_category = self.current_category.strip()
+        self.new_category = self.new_category.strip()
+
+        if not self.current_category or not self.new_category:
+            raise ValueError("Informe o nome atual e o novo nome da categoria.")
+
+        if self.current_category.casefold() == self.new_category.casefold():
+            raise ValueError("O novo nome deve ser diferente do nome atual.")
+
+        return self
+
+
+class CategoryRenameResponse(BaseModel):
+    current_category: str
+    new_category: str
+    transactions_updated: int
+    budgets_updated: int
+    recurring_transactions_updated: int
+
+
+@router.patch("/categories/rename", response_model=CategoryRenameResponse)
+def rename_category(
+    data: CategoryRenameRequest,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    old_name = data.current_category
+    new_name = data.new_category
+
+    transactions_query = db.query(TransactionModel).filter(
+        TransactionModel.user_id == current_user.id,
+        TransactionModel.category == old_name,
+    )
+    budgets_query = db.query(BudgetModel).filter(
+        BudgetModel.user_id == current_user.id,
+        BudgetModel.category == old_name,
+    )
+    recurring_query = db.query(RecurringTransactionModel).filter(
+        RecurringTransactionModel.user_id == current_user.id,
+        RecurringTransactionModel.category == old_name,
+    )
+
+    transaction_count = transactions_query.count()
+    source_budgets = budgets_query.all()
+    recurring_count = recurring_query.count()
+
+    if not transaction_count and not source_budgets and not recurring_count:
+        raise HTTPException(
+            status_code=404,
+            detail="A categoria não foi encontrada nos seus dados financeiros.",
+        )
+
+    # Não permite violar a chave única de orçamento por categoria, ano e mês.
+    source_periods = {
+        (budget.year, budget.month)
+        for budget in source_budgets
+    }
+    destination_periods = set(
+        db.query(BudgetModel.year, BudgetModel.month)
+        .filter(
+            BudgetModel.user_id == current_user.id,
+            BudgetModel.category == new_name,
+        )
+        .all()
+    )
+    conflicting_periods = sorted(source_periods & destination_periods)
+
+    if conflicting_periods:
+        year, month = conflicting_periods[0]
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Já existe um orçamento para '{new_name}' em "
+                f"{month:02d}/{year}. Resolva esse conflito antes "
+                "de renomear a categoria."
+            ),
+        )
+
+    try:
+        transactions_updated = transactions_query.update(
+            {TransactionModel.category: new_name},
+            synchronize_session=False,
+        )
+        budgets_updated = budgets_query.update(
+            {BudgetModel.category: new_name},
+            synchronize_session=False,
+        )
+        recurring_updated = recurring_query.update(
+            {RecurringTransactionModel.category: new_name},
+            synchronize_session=False,
+        )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Não foi possível renomear a categoria por causa "
+                "de um conflito com dados existentes."
+            ),
+        ) from exc
+
+    return {
+        "current_category": old_name,
+        "new_category": new_name,
+        "transactions_updated": transactions_updated,
+        "budgets_updated": budgets_updated,
+        "recurring_transactions_updated": recurring_updated,
+    }

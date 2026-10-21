@@ -10,8 +10,24 @@ const expensesElement = document.getElementById("total-expenses");
 const contributionsElement = document.getElementById("total-contributions");
 const balanceElement = document.getElementById("monthly-balance");
 
+const incomeComparisonElement = document.getElementById(
+    "income-month-comparison",
+);
+const expensesComparisonElement = document.getElementById(
+    "expenses-month-comparison",
+);
+const contributionsComparisonElement = document.getElementById(
+    "contributions-month-comparison",
+);
+const balanceComparisonElement = document.getElementById(
+    "balance-month-comparison",
+);
+
 const financialIncomeUsage = document.getElementById(
     "financial-income-usage",
+);
+const financialIncomeUsageRing = document.getElementById(
+    "financial-income-usage-ring",
 );
 const financialIncomeUsageDetail = document.getElementById(
     "financial-income-usage-detail",
@@ -82,6 +98,13 @@ const categoriesElement = document.getElementById("categories-list");
 const budgetsElement = document.getElementById("budgets-list");
 const categoryChartElement = document.getElementById("category-chart");
 const trendChartElement = document.getElementById("trend-chart");
+const trendPeriodSelect = document.getElementById("trend-period-select");
+const trendChartTitleElement = document.getElementById("trend-chart-title");
+const trendPeriodLabels = Object.freeze({
+    "3": "Últimos 3 meses",
+    "6": "Últimos 6 meses",
+    "12": "Últimos 12 meses",
+});
 
 const transactionForm = document.getElementById("transaction-form");
 const transactionDateInput = document.getElementById("transaction-date");
@@ -200,6 +223,11 @@ function renderFinancialInsights(income, expenses, balance) {
 
     if (income <= 0) {
         financialIncomeUsage.textContent = "—";
+        financialIncomeUsageRing.style.setProperty("--usage", "0%");
+        financialIncomeUsageRing.setAttribute(
+            "aria-label",
+            "Sem receita registrada para calcular a renda comprometida",
+        );
         financialIncomeUsageDetail.textContent = expenses > 0
             ? "Há despesas, mas nenhuma receita registrada neste período."
             : "Cadastre receitas para calcular o percentual.";
@@ -221,6 +249,16 @@ function renderFinancialInsights(income, expenses, balance) {
     }
 
     const incomeUsage = (expenses / income) * 100;
+    const ringUsage = Math.min(Math.max(incomeUsage, 0), 100);
+
+    financialIncomeUsageRing.style.setProperty(
+        "--usage",
+        `${ringUsage}%`,
+    );
+    financialIncomeUsageRing.setAttribute(
+        "aria-label",
+        `Renda comprometida: ${formatPercentage(incomeUsage)}`,
+    );
 
     financialIncomeUsage.textContent = formatPercentage(incomeUsage);
     financialIncomeUsageDetail.textContent = expenses > income
@@ -644,10 +682,16 @@ function createSvgElement(tag, attributes = {}, text = null) {
 }
 
 function formatCompactCurrency(value) {
+    const numericValue = Number(value) || 0;
+
+    if (Math.abs(numericValue) < 1000) {
+        return formatCurrency(numericValue);
+    }
+
     const formatted = new Intl.NumberFormat("pt-BR", {
         notation: "compact",
         maximumFractionDigits: 1,
-    }).format(value);
+    }).format(numericValue);
 
     return `R$ ${formatted}`;
 }
@@ -722,13 +766,7 @@ function renderTrendChart(history) {
         preserveAspectRatio: "xMidYMid meet",
     });
 
-    svg.append(
-        createSvgElement(
-            "title",
-            {},
-            "Receitas, despesas e saldo nos últimos seis meses",
-        ),
-    );
+
 
     // Linhas horizontais, incluindo os valores do eixo vertical.
     for (let index = 0; index <= 4; index += 1) {
@@ -758,15 +796,43 @@ function renderTrendChart(history) {
         );
     }
 
-    // Rótulos dos meses no eixo horizontal.
+    // Distribui os rótulos uniformemente para evitar sobreposição.
+    const maxLabels = 6;
+    const labelCount = Math.min(history.length, maxLabels);
+
+    const labelIndexes = new Set(
+        Array.from({ length: labelCount }, (_, labelIndex) => {
+            if (labelCount === 1) {
+                return 0;
+            }
+
+            return Math.round(
+                labelIndex * (history.length - 1) / (labelCount - 1),
+            );
+        }),
+    );
+
     history.forEach((item, index) => {
+        if (!labelIndexes.has(index)) {
+            return;
+        }
+
+        // Alinha as extremidades para não cortar os rótulos nas bordas.
+        const anchor = history.length === 1
+            ? "middle"
+            : index === 0
+                ? "start"
+                : index === history.length - 1
+                    ? "end"
+                    : "middle";
+
         svg.append(
             createSvgElement(
                 "text",
                 {
                     x: x(index),
                     y: height - 12,
-                    "text-anchor": "middle",
+                    "text-anchor": anchor,
                     class: "chart-axis-label",
                 },
                 item.label,
@@ -831,9 +897,17 @@ function renderTrendChart(history) {
 }
 
 async function loadMonthlyHistory(year, month) {
+    const period = trendPeriodSelect.value || "6";
+    const periodLabel = trendPeriodLabels[period] || trendPeriodLabels["6"];
+
+    if (trendChartTitleElement) {
+        trendChartTitleElement.textContent = periodLabel;
+    }
+
     const params = new URLSearchParams({
         year: String(year),
         month: String(month),
+        period,
     });
 
     try {
@@ -871,6 +945,35 @@ async function loadMonthlyHistory(year, month) {
     }
 }
 
+function renderMonthlyComparison(element, currentValue, previousValue, inverse = false) {
+    const current = Number(currentValue ?? 0);
+    const previous = Number(previousValue ?? 0);
+
+    element.className = "metric-comparison";
+
+    if (current === previous) {
+        element.textContent = "Sem variação em relação ao mês anterior";
+        element.classList.add("neutral");
+        return;
+    }
+
+    if (previous === 0) {
+        element.textContent =
+            `Sem base percentual (mês anterior: ${formatCurrency(previous)})`;
+        element.classList.add("neutral");
+        return;
+    }
+
+    const difference = current - previous;
+    const percentage = Math.abs(difference / Math.abs(previous)) * 100;
+    const direction = difference > 0 ? "↑" : "↓";
+    const isPositive = inverse ? difference < 0 : difference > 0;
+
+    element.textContent =
+        `${direction} ${formatPercentage(percentage)} em relação ao mês anterior`;
+    element.classList.add(isPositive ? "positive" : "negative");
+}
+
 function renderDashboard(data) {
     const income = Number(data.total_receitas || 0);
     const expenses = Number(data.total_despesas || 0);
@@ -885,6 +988,30 @@ function renderDashboard(data) {
     balanceElement.style.color = balance < 0
         ? "var(--red)"
         : "var(--green)";
+
+    const previous = data.comparativo_mes_anterior || {};
+
+    renderMonthlyComparison(
+        incomeComparisonElement,
+        income,
+        previous.total_receitas,
+    );
+    renderMonthlyComparison(
+        expensesComparisonElement,
+        expenses,
+        previous.total_despesas,
+        true,
+    );
+    renderMonthlyComparison(
+        contributionsComparisonElement,
+        contributions,
+        previous.total_aportes,
+    );
+    renderMonthlyComparison(
+        balanceComparisonElement,
+        balance,
+        previous.saldo,
+    );
 
     renderFinancialInsights(income, expenses, balance);
 
@@ -1904,11 +2031,26 @@ async function loadDashboard() {
 
         renderDashboard(data);
 
-        showMessage(
-            `Dados de ${
-                monthInput.options[monthInput.selectedIndex].text
-            } de ${year} atualizados.`,
-        );
+        const selectedMonthName =
+            monthInput.options[monthInput.selectedIndex].text;
+
+        const hasMonthlyMovements = [
+            data.total_receitas,
+            data.total_despesas,
+            data.total_aportes,
+        ].some((value) => Number(value || 0) !== 0);
+
+        if (hasMonthlyMovements) {
+            showMessage(
+                `Dados de ${selectedMonthName} de ${year} atualizados.`,
+            );
+        } else {
+            showMessage(
+                `Nenhuma movimentação registrada em ${selectedMonthName} `
+                + `de ${year}. Os indicadores mensais estão zerados para `
+                + `este período; as metas e os valores acumulados continuam disponíveis.`,
+            );
+        }
 
         await Promise.all([
             loadTransactions(year, month),
@@ -2976,6 +3118,13 @@ function initializeDashboard() {
     refreshButton.addEventListener("click", loadDashboard);
     monthInput.addEventListener("change", handleDashboardPeriodChange);
 
+    trendPeriodSelect.addEventListener("change", () => {
+        loadMonthlyHistory(
+            Number(yearInput.value),
+            Number(monthInput.value),
+        );
+    });
+
     yearInput.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
             handleDashboardPeriodChange();
@@ -3074,4 +3223,158 @@ function initializeDashboard() {
     loadDashboard();
 }
 
+
+function initializeDashboardMode() {
+    const button = document.getElementById("dashboard-edit-toggle");
+
+    if (!button) {
+        return;
+    }
+
+    const pageTitle = document.querySelector(".page-header h1");
+    const pageSubtitle = document.querySelector(".page-header .subtitle");
+    const defaultPageTitle = pageTitle ? pageTitle.textContent.trim() : "";
+    const defaultPageSubtitle = pageSubtitle
+        ? pageSubtitle.textContent.trim()
+        : "";
+
+    const links = Array.from(
+        document.querySelectorAll(".navigation .nav-item[href^='#']")
+    );
+
+    const managementAreaIds = new Set([
+        "financial-goals-panel",
+        "budgets",
+        "new-transaction",
+        "recurring-transactions-panel",
+        "transactions",
+        "categories",
+    ]);
+
+    function activateManagementArea(id, shouldScroll = false) {
+        const target = document.getElementById(id);
+
+        if (!target || !managementAreaIds.has(id)) {
+            return;
+        }
+
+        document.querySelectorAll(".manage-area").forEach((section) => {
+            section.classList.toggle(
+                "active-edit-area",
+                section.id === id,
+            );
+        });
+
+        if (shouldScroll) {
+            target.scrollIntoView({
+                behavior: "smooth",
+                block: "start",
+            });
+        }
+
+        syncNavigation();
+    }
+
+
+    function syncNavigation() {
+        const candidates = links.map((link) => {
+            const target = document.querySelector(link.getAttribute("href"));
+
+            if (
+                link.offsetParent === null
+                || !target
+                || target.offsetParent === null
+            ) {
+                return null;
+            }
+
+            return {
+                link,
+                top: target.getBoundingClientRect().top,
+            };
+        }).filter(Boolean);
+
+        const passed = candidates
+            .filter((item) => item.top <= 150)
+            .sort((a, b) => b.top - a.top);
+
+        const active = passed[0]
+            || candidates.sort((a, b) => a.top - b.top)[0];
+
+        links.forEach((link) => {
+            link.classList.toggle(
+                "active",
+                Boolean(active) && link === active.link
+            );
+        });
+    }
+
+    function setMode(editing) {
+        document.body.classList.toggle("dashboard-view-mode", !editing);
+        document.body.classList.toggle("dashboard-edit-mode", editing);
+
+        button.setAttribute("aria-pressed", String(editing));
+        button.setAttribute(
+            "aria-label",
+            editing
+                ? "Voltar à visualização financeira"
+                : "Ativar modo de edição"
+        );
+
+        button.innerHTML = editing
+            ? '<span aria-hidden="true">✓</span> Concluir edição'
+            : '<span aria-hidden="true">✎</span> Editar painel';
+
+        if (pageTitle) {
+            pageTitle.textContent = editing
+                ? "Gerenciar dados financeiros"
+                : defaultPageTitle;
+        }
+
+        if (pageSubtitle) {
+            pageSubtitle.textContent = editing
+                ? "Adicione, edite ou remova movimentações, metas e orçamentos."
+                : defaultPageSubtitle;
+        }
+
+        if (editing) {
+            activateManagementArea("new-transaction", true);
+        } else {
+            document.querySelectorAll(".manage-area").forEach((section) => {
+                section.classList.remove("active-edit-area");
+            });
+        }
+
+        syncNavigation();
+    }
+
+    button.addEventListener("click", () => {
+        setMode(!document.body.classList.contains("dashboard-edit-mode"));
+    });
+
+    links.forEach((link) => {
+        link.addEventListener("click", (event) => {
+            if (!document.body.classList.contains("dashboard-edit-mode")) {
+                return;
+            }
+
+            const href = link.getAttribute("href") || "";
+            const id = href.startsWith("#") ? href.slice(1) : "";
+
+            if (!managementAreaIds.has(id)) {
+                return;
+            }
+
+            event.preventDefault();
+            activateManagementArea(id, true);
+        });
+    });
+
+    setMode(false);
+
+    window.addEventListener("scroll", syncNavigation, { passive: true });
+    window.addEventListener("resize", syncNavigation);
+}
+
 document.addEventListener("DOMContentLoaded", initializeDashboard);
+document.addEventListener("DOMContentLoaded", initializeDashboardMode);

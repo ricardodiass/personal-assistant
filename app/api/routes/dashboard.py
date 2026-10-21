@@ -47,6 +47,15 @@ class DashboardBudget(BaseModel):
     ]
 
 
+class MonthlyComparison(BaseModel):
+    year: int
+    month: int
+    total_receitas: Decimal
+    total_despesas: Decimal
+    total_aportes: Decimal
+    saldo: Decimal
+
+
 class MonthlyDashboardResponse(BaseModel):
     year: int
     month: int
@@ -54,6 +63,7 @@ class MonthlyDashboardResponse(BaseModel):
     total_despesas: Decimal
     total_aportes: Decimal
     saldo: Decimal
+    comparativo_mes_anterior: MonthlyComparison
     gastos_por_categoria: list[CategorySummary]
     orcamentos: list[DashboardBudget]
 
@@ -104,6 +114,53 @@ def monthly_dashboard(
         FinancialContributionModel.contribution_date >= start_date,
         FinancialContributionModel.contribution_date < end_date,
     ).scalar() or Decimal("0.00")
+
+    # Calcula os indicadores do mês anterior, incluindo a virada do ano.
+    if month == 1:
+        previous_year = year - 1
+        previous_month = 12
+    else:
+        previous_year = year
+        previous_month = month - 1
+
+    previous_start_date = date(previous_year, previous_month, 1)
+    previous_end_date = start_date
+
+    previous_totals = (
+        db.query(
+            TransactionModel.type,
+            func.sum(TransactionModel.amount),
+        )
+        .filter(
+            TransactionModel.user_id == current_user.id,
+            TransactionModel.transaction_date >= previous_start_date,
+            TransactionModel.transaction_date < previous_end_date,
+        )
+        .group_by(TransactionModel.type)
+        .all()
+    )
+
+    previous_total_receitas = Decimal("0.00")
+    previous_total_despesas = Decimal("0.00")
+
+    for transaction_type, total in previous_totals:
+        if transaction_type == "receita":
+            previous_total_receitas = total or Decimal("0.00")
+        elif transaction_type == "despesa":
+            previous_total_despesas = total or Decimal("0.00")
+
+    previous_total_aportes = db.query(func.sum(FinancialContributionModel.amount)).join(
+        FinancialGoalModel,
+        FinancialContributionModel.goal_id == FinancialGoalModel.id,
+    ).filter(
+        FinancialGoalModel.user_id == current_user.id,
+        FinancialContributionModel.contribution_date >= previous_start_date,
+        FinancialContributionModel.contribution_date < previous_end_date,
+    ).scalar() or Decimal("0.00")
+
+    previous_saldo = (
+        previous_total_receitas - previous_total_despesas - previous_total_aportes
+    )
 
     # Gastos agrupados por categoria.
     category_rows = (
@@ -183,6 +240,14 @@ def monthly_dashboard(
         "total_despesas": total_despesas,
         "total_aportes": total_aportes,
         "saldo": total_receitas - total_despesas - total_aportes,
+        "comparativo_mes_anterior": {
+            "year": previous_year,
+            "month": previous_month,
+            "total_receitas": previous_total_receitas,
+            "total_despesas": previous_total_despesas,
+            "total_aportes": previous_total_aportes,
+            "saldo": previous_saldo,
+        },
         "gastos_por_categoria": gastos_por_categoria,
         "orcamentos": orcamentos,
     }
@@ -202,37 +267,71 @@ class MonthlyTrendItem(BaseModel):
 def monthly_history(
     year: int = Query(..., ge=2000, le=2100),
     month: int = Query(..., ge=1, le=12),
+    period: Literal["3", "6", "12", "all"] = Query("6"),
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    # Calcula o intervalo de seis meses, incluindo o mês selecionado.
-    end_date = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    # O mês selecionado é sempre o último mês incluído no gráfico.
+    end_date = (
+        date(year + 1, 1, 1)
+        if month == 12
+        else date(year, month + 1, 1)
+    )
+    end_index = year * 12 + month - 1
 
-    start_index = year * 12 + month - 1 - 5
+    if period == "all":
+        # Considera apenas registros anteriores ao fim do mês selecionado.
+        earliest_transaction = (
+            db.query(func.min(TransactionModel.transaction_date))
+            .filter(
+                TransactionModel.user_id == current_user.id,
+                TransactionModel.transaction_date < end_date,
+            )
+            .scalar()
+        )
+
+        earliest_contribution = (
+            db.query(func.min(FinancialContributionModel.contribution_date))
+            .join(
+                FinancialGoalModel,
+                FinancialContributionModel.goal_id == FinancialGoalModel.id,
+            )
+            .filter(
+                FinancialGoalModel.user_id == current_user.id,
+                FinancialContributionModel.contribution_date < end_date,
+            )
+            .scalar()
+        )
+
+        available_dates = [
+            item
+            for item in (earliest_transaction, earliest_contribution)
+            if item is not None
+        ]
+
+        if available_dates:
+            earliest = min(available_dates)
+            start_index = earliest.year * 12 + earliest.month - 1
+        else:
+            # Sem histórico, mantém uma janela inicial útil de seis meses.
+            start_index = end_index - 5
+    else:
+        number_of_months = int(period)
+        start_index = end_index - number_of_months + 1
+
     start_year = start_index // 12
     start_month = start_index % 12 + 1
     start_date = date(start_year, start_month, 1)
 
     month_names = (
-        "Jan",
-        "Fev",
-        "Mar",
-        "Abr",
-        "Mai",
-        "Jun",
-        "Jul",
-        "Ago",
-        "Set",
-        "Out",
-        "Nov",
-        "Dez",
+        "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+        "Jul", "Ago", "Set", "Out", "Nov", "Dez",
     )
 
-    # Inicializa todos os meses com zero para incluir meses sem movimentações.
+    # Inicializa cada mês com zero para preservar os intervalos sem registros.
     totals_by_month = {}
 
-    for offset in range(6):
-        month_index = start_year * 12 + start_month - 1 + offset
+    for month_index in range(start_index, end_index + 1):
         item_year = month_index // 12
         item_month = month_index % 12 + 1
 
@@ -245,7 +344,6 @@ def monthly_history(
             "total_aportes": Decimal("0.00"),
         }
 
-    # Busca somente as movimentações do intervalo solicitado.
     transactions = (
         db.query(
             TransactionModel.type,
@@ -261,7 +359,9 @@ def monthly_history(
     )
 
     for transaction_type, transaction_date, amount in transactions:
-        month_data = totals_by_month[(transaction_date.year, transaction_date.month)]
+        month_data = totals_by_month[
+            (transaction_date.year, transaction_date.month)
+        ]
 
         if transaction_type == "receita":
             month_data["total_receitas"] += amount
@@ -286,14 +386,18 @@ def monthly_history(
     )
 
     for contribution_date, amount in contributions:
-        month_data = totals_by_month[(contribution_date.year, contribution_date.month)]
+        month_data = totals_by_month[
+            (contribution_date.year, contribution_date.month)
+        ]
         month_data["total_aportes"] += amount
 
     result = []
 
     for item in totals_by_month.values():
         item["saldo"] = (
-            item["total_receitas"] - item["total_despesas"] - item["total_aportes"]
+            item["total_receitas"]
+            - item["total_despesas"]
+            - item["total_aportes"]
         )
         result.append(item)
 

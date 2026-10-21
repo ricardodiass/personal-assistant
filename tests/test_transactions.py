@@ -1,4 +1,6 @@
+from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,7 +8,11 @@ from sqlalchemy import delete
 
 from app.core.database import SessionLocal
 from app.main import app
-from app.models import TransactionModel
+from app.models import (
+    BudgetModel,
+    RecurringTransactionModel,
+    TransactionModel,
+)
 
 client = TestClient(app)
 
@@ -474,3 +480,167 @@ def test_category_spending_summary(created_transaction_ids):
     # Os resultados devem estar ordenados do maior para o menor gasto.
     totals = [Decimal(item["total_despesas"]) for item in data]
     assert totals == sorted(totals, reverse=True)
+
+def test_rename_category_updates_all_related_records(created_transaction_ids):
+    suffix = uuid4().hex[:8]
+    old_name = f"Origem{suffix}"
+    new_name = f"Destino{suffix}"
+
+    created = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Movimentação para renomear categoria",
+            "amount": "80.00",
+            "category": old_name,
+            "transaction_date": "2098-10-10",
+        },
+        created_transaction_ids,
+    )
+    assert created.status_code == 201
+    transaction_id = created.json()["id"]
+
+    budget_id = None
+    recurrence_id = None
+
+    try:
+        with SessionLocal() as db:
+            transaction = db.query(TransactionModel).filter(
+                TransactionModel.id == transaction_id
+            ).one()
+
+            budget = BudgetModel(
+                user_id=transaction.user_id,
+                category=old_name,
+                year=2098,
+                month=10,
+                monthly_limit=Decimal("500.00"),
+            )
+            recurrence = RecurringTransactionModel(
+                user_id=transaction.user_id,
+                type="despesa",
+                description="Recorrência para renomear categoria",
+                amount=Decimal("25.00"),
+                category=old_name,
+                frequency="monthly",
+                start_date=date(2098, 10, 1),
+                next_run_date=date(2098, 10, 1),
+                active=True,
+            )
+            db.add_all([budget, recurrence])
+            db.commit()
+            budget_id = budget.id
+            recurrence_id = recurrence.id
+
+        response = client.patch(
+            "/transactions/categories/rename",
+            json={
+                "current_category": old_name,
+                "new_category": new_name,
+            },
+        )
+
+        assert response.status_code == 200
+        result = response.json()
+        assert result["transactions_updated"] == 1
+        assert result["budgets_updated"] == 1
+        assert result["recurring_transactions_updated"] == 1
+
+        with SessionLocal() as db:
+            assert db.query(TransactionModel).filter(
+                TransactionModel.id == transaction_id,
+                TransactionModel.category == new_name,
+            ).count() == 1
+
+            assert db.query(BudgetModel).filter(
+                BudgetModel.id == budget_id,
+                BudgetModel.category == new_name,
+            ).count() == 1
+
+            assert db.query(RecurringTransactionModel).filter(
+                RecurringTransactionModel.id == recurrence_id,
+                RecurringTransactionModel.category == new_name,
+            ).count() == 1
+
+    finally:
+        with SessionLocal() as db:
+            if budget_id:
+                db.query(BudgetModel).filter(
+                    BudgetModel.id == budget_id
+                ).delete(synchronize_session=False)
+
+            if recurrence_id:
+                db.query(RecurringTransactionModel).filter(
+                    RecurringTransactionModel.id == recurrence_id
+                ).delete(synchronize_session=False)
+
+            db.commit()
+
+
+def test_rename_category_rejects_budget_period_conflict(created_transaction_ids):
+    suffix = uuid4().hex[:8]
+    old_name = f"Origem{suffix}"
+    new_name = f"Destino{suffix}"
+
+    created = create_transaction(
+        {
+            "type": "despesa",
+            "description": "Movimentação com conflito de orçamento",
+            "amount": "40.00",
+            "category": old_name,
+            "transaction_date": "2097-11-10",
+        },
+        created_transaction_ids,
+    )
+    assert created.status_code == 201
+    transaction_id = created.json()["id"]
+
+    budget_ids = []
+
+    try:
+        with SessionLocal() as db:
+            transaction = db.query(TransactionModel).filter(
+                TransactionModel.id == transaction_id
+            ).one()
+
+            budgets = [
+                BudgetModel(
+                    user_id=transaction.user_id,
+                    category=name,
+                    year=2097,
+                    month=11,
+                    monthly_limit=Decimal("300.00"),
+                )
+                for name in (old_name, new_name)
+            ]
+            db.add_all(budgets)
+            db.commit()
+            budget_ids = [budget.id for budget in budgets]
+
+        response = client.patch(
+            "/transactions/categories/rename",
+            json={
+                "current_category": old_name,
+                "new_category": new_name,
+            },
+        )
+
+        assert response.status_code == 409
+
+        with SessionLocal() as db:
+            transaction = db.query(TransactionModel).filter(
+                TransactionModel.id == transaction_id
+            ).one()
+            assert transaction.category == old_name
+
+            old_budget = db.query(BudgetModel).filter(
+                BudgetModel.id == budget_ids[0]
+            ).one()
+            assert old_budget.category == old_name
+
+    finally:
+        with SessionLocal() as db:
+            if budget_ids:
+                db.query(BudgetModel).filter(
+                    BudgetModel.id.in_(budget_ids)
+                ).delete(synchronize_session=False)
+            db.commit()
