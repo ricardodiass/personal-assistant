@@ -157,6 +157,9 @@ def test_dashboard_includes_financial_goals_and_contributions():
     assert "loadFinancialGoals" in javascript
     assert "loadGoalContributions" in javascript
     assert "loadInvestmentRecommendation" in javascript
+    assert '"Aguardando histórico"' in javascript
+    assert "recommendation.meses_com_movimentacoes" in javascript
+    assert "meses necessários para definir a meta." in javascript
 
     css_response = client.get("/static/css/dashboard.css")
     assert css_response.status_code == 200
