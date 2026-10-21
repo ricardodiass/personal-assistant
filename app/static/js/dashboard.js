@@ -1877,7 +1877,7 @@ async function loadInvestmentRecommendation(year, month) {
             formatCurrency(recommendation.reserva_atual);
         investmentReserveTarget.textContent =
             recommendation.meta_reserva == null
-                ? "Indefinida"
+                ? "Aguardando histórico"
                 : formatCurrency(recommendation.meta_reserva);
         investmentAvailableMargin.textContent =
             formatCurrency(recommendation.margem_apos_compromissos);
@@ -1886,7 +1886,9 @@ async function loadInvestmentRecommendation(year, month) {
         investmentReserveContribution.textContent =
             formatCurrency(recommendation.aporte_sugerido_para_reserva);
         investmentRecommendationNote.textContent =
-            recommendation.observacao;
+            recommendation.meta_reserva == null
+                ? `${recommendation.observacao} Histórico com movimentações: ${recommendation.meses_com_movimentacoes}/3 meses necessários para definir a meta.`
+                : recommendation.observacao;
     } catch (error) {
         console.error("Erro ao carregar recomendação financeira:", error);
         investmentRecommendationStatus.textContent =

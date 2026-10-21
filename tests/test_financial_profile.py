@@ -28,6 +28,14 @@ def preserve_financial_profile():
             else None
         )
 
+        if profile is not None:
+            profile.emergency_reserve_balance = Decimal("0.00")
+            profile.high_interest_debt_balance = Decimal("0.00")
+            profile.upcoming_commitments = Decimal("0.00")
+            profile.reserve_months = 6
+            profile.investment_rate_percent = Decimal("20.00")
+            db.commit()
+
     yield
 
     with SessionLocal() as db:
