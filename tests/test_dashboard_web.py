@@ -126,6 +126,8 @@ def test_dashboard_includes_financial_goals_and_contributions():
     assert 'id="investment-recommendation-panel"' not in response.text
 
     for element_id in [
+        "financial-profile-panel",
+        "financial-profile-form",
         "financial-goals-panel",
         "goals-count",
         "goals-total-saved",
@@ -154,7 +156,7 @@ def test_dashboard_includes_financial_goals_and_contributions():
     assert "submitFinancialContribution" in javascript
     assert "loadFinancialGoals" in javascript
     assert "loadGoalContributions" in javascript
-    assert "loadInvestmentRecommendation" not in javascript
+    assert "loadInvestmentRecommendation" in javascript
 
     css_response = client.get("/static/css/dashboard.css")
     assert css_response.status_code == 200

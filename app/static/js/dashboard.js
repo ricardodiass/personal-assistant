@@ -45,6 +45,53 @@ const financialDiagnosis = document.getElementById(
     "financial-diagnosis",
 );
 
+const financialProfileForm = document.getElementById(
+    "financial-profile-form",
+);
+const emergencyReserveBalanceInput = document.getElementById(
+    "emergency-reserve-balance",
+);
+const highInterestDebtBalanceInput = document.getElementById(
+    "high-interest-debt-balance",
+);
+const upcomingCommitmentsInput = document.getElementById(
+    "upcoming-commitments",
+);
+const reserveMonthsInput = document.getElementById("reserve-months");
+const investmentRatePercentInput = document.getElementById(
+    "investment-rate-percent",
+);
+const saveFinancialProfileButton = document.getElementById(
+    "save-financial-profile-button",
+);
+const financialProfileFormMessage = document.getElementById(
+    "financial-profile-form-message",
+);
+const investmentRecommendationStatus = document.getElementById(
+    "investment-recommendation-status",
+);
+const investmentRecommendationText = document.getElementById(
+    "investment-recommendation-text",
+);
+const investmentCurrentReserve = document.getElementById(
+    "investment-current-reserve",
+);
+const investmentReserveTarget = document.getElementById(
+    "investment-reserve-target",
+);
+const investmentAvailableMargin = document.getElementById(
+    "investment-available-margin",
+);
+const investmentSuggestedAmount = document.getElementById(
+    "investment-suggested-amount",
+);
+const investmentReserveContribution = document.getElementById(
+    "investment-reserve-contribution",
+);
+const investmentRecommendationNote = document.getElementById(
+    "investment-recommendation-note",
+);
+
 const financialGoalsList = document.getElementById("financial-goals-list");
 const financialGoalForm = document.getElementById("financial-goal-form");
 const goalNameInput = document.getElementById("goal-name");
@@ -1749,6 +1796,106 @@ async function loadGoalContributions(goalId) {
     }
 }
 
+async function loadFinancialProfile() {
+    try {
+        const response = await fetch("/financial-profile", {
+            headers: { Accept: "application/json" },
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível carregar o perfil financeiro.",
+                ),
+            );
+        }
+
+        const profile = await response.json();
+
+        emergencyReserveBalanceInput.value =
+            profile.emergency_reserve_balance ?? 0;
+        highInterestDebtBalanceInput.value =
+            profile.high_interest_debt_balance ?? 0;
+        upcomingCommitmentsInput.value =
+            profile.upcoming_commitments ?? 0;
+        reserveMonthsInput.value = profile.reserve_months ?? 6;
+        investmentRatePercentInput.value =
+            profile.investment_rate_percent ?? 20;
+    } catch (error) {
+        console.error("Erro ao carregar perfil financeiro:", error);
+        showFinancialProfileMessage(
+            error.message || "Não foi possível carregar o perfil financeiro.",
+            "error",
+        );
+    }
+}
+
+function showFinancialProfileMessage(text, type = "") {
+    financialProfileFormMessage.textContent = text;
+    financialProfileFormMessage.className = "form-feedback";
+
+    if (type) {
+        financialProfileFormMessage.classList.add(type);
+    }
+}
+
+async function loadInvestmentRecommendation(year, month) {
+    if (!investmentRecommendationStatus) {
+        return;
+    }
+
+    investmentRecommendationStatus.textContent = "Calculando recomendação...";
+
+    try {
+        const params = new URLSearchParams({
+            year: String(year),
+            month: String(month),
+        });
+
+        const response = await fetch(
+            `/financial-profile/recommendation?${params.toString()}`,
+            { headers: { Accept: "application/json" } },
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível carregar a recomendação financeira.",
+                ),
+            );
+        }
+
+        const recommendation = await response.json();
+
+        investmentRecommendationStatus.textContent =
+            "Recomendação atualizada";
+        investmentRecommendationText.textContent =
+            recommendation.recomendacao;
+        investmentCurrentReserve.textContent =
+            formatCurrency(recommendation.reserva_atual);
+        investmentReserveTarget.textContent =
+            recommendation.meta_reserva == null
+                ? "Indefinida"
+                : formatCurrency(recommendation.meta_reserva);
+        investmentAvailableMargin.textContent =
+            formatCurrency(recommendation.margem_apos_compromissos);
+        investmentSuggestedAmount.textContent =
+            formatCurrency(recommendation.investimento_sugerido);
+        investmentReserveContribution.textContent =
+            formatCurrency(recommendation.aporte_sugerido_para_reserva);
+        investmentRecommendationNote.textContent =
+            recommendation.observacao;
+    } catch (error) {
+        console.error("Erro ao carregar recomendação financeira:", error);
+        investmentRecommendationStatus.textContent =
+            "Não foi possível atualizar";
+        investmentRecommendationText.textContent =
+            error.message || "Não foi possível carregar a recomendação financeira.";
+    }
+}
+
 async function loadFinancialGoals() {
     financialGoalsList.replaceChildren(
         createElement("p", "empty-state", "Carregando metas financeiras..."),
@@ -1818,6 +1965,60 @@ async function loadFinancialGoals() {
             error.message || "Erro ao carregar metas financeiras.",
             "error",
         );
+    }
+}
+
+async function submitFinancialProfile(event) {
+    event.preventDefault();
+
+    const payload = {
+        emergency_reserve_balance: emergencyReserveBalanceInput.value,
+        high_interest_debt_balance: highInterestDebtBalanceInput.value,
+        upcoming_commitments: upcomingCommitmentsInput.value,
+        reserve_months: Number(reserveMonthsInput.value),
+        investment_rate_percent: Number(investmentRatePercentInput.value),
+    };
+
+    saveFinancialProfileButton.disabled = true;
+    showFinancialProfileMessage("Salvando perfil financeiro...");
+
+    try {
+        const response = await fetch("/financial-profile", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                await readErrorMessage(
+                    response,
+                    "Não foi possível salvar o perfil financeiro.",
+                ),
+            );
+        }
+
+        await loadFinancialProfile();
+        await loadInvestmentRecommendation(
+            Number(yearInput.value),
+            Number(monthInput.value),
+        );
+
+        showFinancialProfileMessage(
+            "Perfil financeiro salvo com sucesso.",
+            "success",
+        );
+    } catch (error) {
+        console.error("Erro ao salvar perfil financeiro:", error);
+        showFinancialProfileMessage(
+            error.message || "Não foi possível salvar o perfil financeiro.",
+            "error",
+        );
+    } finally {
+        saveFinancialProfileButton.disabled = false;
     }
 }
 
@@ -2056,6 +2257,8 @@ async function loadDashboard() {
             loadTransactions(year, month),
             loadMonthlyHistory(year, month),
         ]);
+
+        await loadInvestmentRecommendation(year, month);
     } catch (error) {
         console.error("Erro ao carregar o painel financeiro:", error);
 
@@ -3150,6 +3353,10 @@ function initializeDashboard() {
     );
 
     budgetForm.addEventListener("submit", submitBudget);
+    financialProfileForm.addEventListener(
+        "submit",
+        submitFinancialProfile,
+    );
     financialGoalForm.addEventListener("submit", submitFinancialGoal);
     contributionForm.addEventListener(
         "submit",
@@ -3169,6 +3376,7 @@ function initializeDashboard() {
     );
 
     contributionDateInput.value = getLocalDateString();
+    loadFinancialProfile();
     loadFinancialGoals();
     loadRecurringTransactions();
 
@@ -3243,6 +3451,7 @@ function initializeDashboardMode() {
     );
 
     const managementAreaIds = new Set([
+        "financial-profile-panel",
         "financial-goals-panel",
         "budgets",
         "new-transaction",

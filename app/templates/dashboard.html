@@ -76,6 +76,11 @@
                     Saúde financeira
                 </a>
 
+                <a href="#financial-profile-panel" class="nav-item">
+                    <span aria-hidden="true">◉</span>
+                    Perfil financeiro
+                </a>
+
                 <a href="#financial-goals-panel" class="nav-item">
                     <span aria-hidden="true">◎</span>
                     Metas financeiras
@@ -410,6 +415,147 @@
                     período selecionado. Valores não cadastrados podem
                     alterar o diagnóstico.
                 </p>
+            </section>
+
+            <section
+                class="panel financial-profile-panel manage-area"
+                id="financial-profile-panel"
+                aria-labelledby="financial-profile-title"
+            >
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">PLANEJAMENTO FINANCEIRO</p>
+                        <h3 id="financial-profile-title">Perfil Financeiro e Investimentos</h3>
+                        <p class="insights-subtitle">
+                            Configure suas reservas e compromissos para receber
+                            recomendações com base na sua movimentação financeira.
+                        </p>
+                    </div>
+                </div>
+
+                <section class="insight-card view-only" aria-labelledby="investment-recommendation-heading">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">RECOMENDAÇÃO PERSONALIZADA</p>
+                            <h4 id="investment-recommendation-heading">Seu planejamento de investimentos</h4>
+                        </div>
+                        <span id="investment-recommendation-status">Carregando...</span>
+                    </div>
+
+                    <p id="investment-recommendation-text">
+                        Carregando a recomendação para o período selecionado.
+                    </p>
+
+                    <div class="metrics-grid">
+                        <article class="metric-card">
+                            <p>Reserva atual</p>
+                            <h4 id="investment-current-reserve">—</h4>
+                        </article>
+                        <article class="metric-card">
+                            <p>Meta da reserva</p>
+                            <h4 id="investment-reserve-target">—</h4>
+                        </article>
+                        <article class="metric-card">
+                            <p>Margem após compromissos</p>
+                            <h4 id="investment-available-margin">—</h4>
+                        </article>
+                        <article class="metric-card">
+                            <p>Investimento sugerido</p>
+                            <h4 id="investment-suggested-amount">—</h4>
+                        </article>
+                        <article class="metric-card">
+                            <p>Aporte sugerido para reserva</p>
+                            <h4 id="investment-reserve-contribution">—</h4>
+                        </article>
+                    </div>
+
+                    <p id="investment-recommendation-note" class="insights-subtitle">
+                        A recomendação depende do histórico de movimentações e do perfil cadastrado.
+                    </p>
+                </section>
+
+                <form id="financial-profile-form" class="edit-only">
+                    <div class="financial-goal-form-grid">
+                        <div class="form-field">
+                            <label for="emergency-reserve-balance">Reserva de emergência atual (R$)</label>
+                            <input
+                                id="emergency-reserve-balance"
+                                name="emergency_reserve_balance"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value="0"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="high-interest-debt-balance">Dívidas com juros altos (R$)</label>
+                            <input
+                                id="high-interest-debt-balance"
+                                name="high_interest_debt_balance"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value="0"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="upcoming-commitments">Compromissos futuros (R$)</label>
+                            <input
+                                id="upcoming-commitments"
+                                name="upcoming_commitments"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value="0"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="reserve-months">Meses de despesas para a reserva</label>
+                            <input
+                                id="reserve-months"
+                                name="reserve_months"
+                                type="number"
+                                min="3"
+                                max="12"
+                                step="1"
+                                value="6"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-field">
+                            <label for="investment-rate-percent">Percentual destinado a investimentos (%)</label>
+                            <input
+                                id="investment-rate-percent"
+                                name="investment_rate_percent"
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                value="20"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" id="save-financial-profile-button">
+                            Salvar perfil financeiro
+                        </button>
+                        <p
+                            id="financial-profile-form-message"
+                            class="form-feedback"
+                            role="status"
+                            aria-live="polite"
+                        ></p>
+                    </div>
+                </form>
             </section>
 
 <section

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from itertools import pairwise
 
 import pytest
 from fastapi.testclient import TestClient
@@ -419,7 +420,7 @@ def test_monthly_history_supports_all_available_history(created_records):
     assert len(history) == expected_length
 
     # Confirma que nenhum mês foi omitido no período.
-    for previous, current in zip(history, history[1:]):
+    for previous, current in pairwise(history):
         next_month = 1 if previous["month"] == 12 else previous["month"] + 1
         next_year = (
             previous["year"] + 1
