@@ -166,8 +166,47 @@ const budgetCategoryInput = document.getElementById("budget-category");
 const budgetLimitInput = document.getElementById("budget-limit");
 const saveBudgetButton = document.getElementById("save-budget-button");
 const budgetFormMessage = document.getElementById("budget-form-message");
+
+const budgetEditForm = document.getElementById("budget-edit-form");
+const budgetEditIdInput = document.getElementById("budget-edit-id");
+const budgetEditCategoryName = document.getElementById(
+    "budget-edit-category-name",
+);
+const budgetEditLimitInput = document.getElementById("budget-edit-limit");
+const budgetEditFormMessage = document.getElementById(
+    "budget-edit-form-message",
+);
+const saveBudgetEditButton = document.getElementById("save-budget-edit-button");
+const cancelBudgetEditButton = document.getElementById(
+    "cancel-budget-edit-button",
+);
+
 const transactionsList = document.getElementById("transactions-list");
 const transactionsMessage = document.getElementById("transactions-message");
+
+const transactionEditForm = document.getElementById("transaction-edit-form");
+const transactionEditIdInput = document.getElementById("edit-transaction-id");
+const transactionEditTypeInput = document.getElementById("edit-transaction-type");
+const transactionEditDescriptionInput = document.getElementById(
+    "edit-transaction-description",
+);
+const transactionEditAmountInput = document.getElementById(
+    "edit-transaction-amount",
+);
+const transactionEditCategoryInput = document.getElementById(
+    "edit-transaction-category",
+);
+const transactionEditDateInput = document.getElementById("edit-transaction-date");
+const transactionEditFormMessage = document.getElementById(
+    "transaction-edit-form-message",
+);
+const saveTransactionEditButton = document.getElementById(
+    "save-transaction-edit-button",
+);
+const cancelTransactionEditButton = document.getElementById(
+    "cancel-transaction-edit-button",
+);
+
 const transactionTypeFilter = document.getElementById("transaction-type-filter");
 const transactionCategoryFilter = document.getElementById("transaction-category-filter");
 const transactionStartDateFilter = document.getElementById("transaction-start-date-filter");
@@ -2356,79 +2395,73 @@ async function submitTransaction(event) {
     }
 }
 
-async function editTransaction(transaction) {
-    const type = window.prompt(
-        "Tipo: digite receita ou despesa.",
-        transaction.type,
-    );
+function editTransaction(transaction) {
+    transactionEditForm.hidden = false;
+    transactionEditIdInput.value = String(transaction.id);
+    transactionEditTypeInput.value = transaction.type;
+    transactionEditDescriptionInput.value = transaction.description ?? "";
+    transactionEditAmountInput.value = String(transaction.amount ?? "");
+    transactionEditCategoryInput.value = transaction.category ?? "";
+    transactionEditDateInput.value =
+        String(transaction.transaction_date ?? "").slice(0, 10);
 
-    if (type === null) {
+    transactionEditFormMessage.textContent = "";
+    transactionEditFormMessage.classList.remove("error", "success");
+    saveTransactionEditButton.disabled = false;
+    saveTransactionEditButton.textContent = "Salvar alterações";
+
+    transactionEditForm.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+    });
+    transactionEditDescriptionInput.focus();
+}
+
+function cancelTransactionEditing() {
+    transactionEditForm.reset();
+    transactionEditForm.hidden = true;
+    transactionEditFormMessage.textContent = "";
+    transactionEditFormMessage.classList.remove("error", "success");
+}
+
+async function submitTransactionEdit(event) {
+    event.preventDefault();
+
+    if (!transactionEditForm.reportValidity()) {
         return;
     }
 
-    const normalizedType = type.trim().toLowerCase();
-
-    if (!["receita", "despesa"].includes(normalizedType)) {
-        window.alert("O tipo deve ser receita ou despesa.");
-        return;
-    }
-
-    const description = window.prompt(
-        "Descrição:",
-        transaction.description,
-    );
-
-    if (description === null) {
-        return;
-    }
-
-    const amountText = window.prompt(
-        "Valor (use ponto ou vírgula para os centavos):",
-        String(transaction.amount),
-    );
-
-    if (amountText === null) {
-        return;
-    }
-
-    const normalizedAmount = amountText.trim().replace(",", ".");
-    const amount = Number(normalizedAmount);
-
-    if (!Number.isFinite(amount) || amount <= 0) {
-        window.alert("Informe um valor maior que zero.");
-        return;
-    }
-
-    const category = window.prompt(
-        "Categoria:",
-        transaction.category,
-    );
-
-    if (category === null) {
-        return;
-    }
-
-    const transactionDate = window.prompt(
-        "Data no formato AAAA-MM-DD:",
-        transaction.transaction_date,
-    );
-
-    if (transactionDate === null) {
-        return;
-    }
+    const transactionId = transactionEditIdInput.value;
+    const type = transactionEditTypeInput.value;
+    const description = transactionEditDescriptionInput.value.trim();
+    const amount = Number(transactionEditAmountInput.value);
+    const category = transactionEditCategoryInput.value.trim();
+    const transactionDate = transactionEditDateInput.value;
 
     if (
-        !description.trim()
-        || !category.trim()
-        || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)
+        !transactionId
+        || !["receita", "despesa"].includes(type)
+        || !description
+        || !category
+        || !transactionDate
+        || !Number.isFinite(amount)
+        || amount <= 0
     ) {
-        window.alert("Confira a descrição, a categoria e a data informadas.");
+        transactionEditFormMessage.textContent =
+            "Confira os campos e informe um valor maior que zero.";
+        transactionEditFormMessage.classList.remove("success");
+        transactionEditFormMessage.classList.add("error");
         return;
     }
+
+    saveTransactionEditButton.disabled = true;
+    saveTransactionEditButton.textContent = "Salvando...";
+    transactionEditFormMessage.textContent = "Salvando alterações...";
+    transactionEditFormMessage.classList.remove("error", "success");
 
     try {
         const response = await fetch(
-            `/transactions/${encodeURIComponent(transaction.id)}`,
+            `/transactions/${encodeURIComponent(transactionId)}`,
             {
                 method: "PATCH",
                 headers: {
@@ -2436,10 +2469,10 @@ async function editTransaction(transaction) {
                     Accept: "application/json",
                 },
                 body: JSON.stringify({
-                    type: normalizedType,
-                    description: description.trim(),
+                    type,
+                    description,
                     amount: amount.toFixed(2),
-                    category: category.trim(),
+                    category,
                     transaction_date: transactionDate,
                 }),
             },
@@ -2454,15 +2487,20 @@ async function editTransaction(transaction) {
             );
         }
 
+        cancelTransactionEditing();
+        await loadDashboard();
         transactionsMessage.textContent =
             "Movimentação atualizada com sucesso.";
-
-        await loadDashboard();
     } catch (error) {
         console.error("Erro ao editar movimentação:", error);
 
-        transactionsMessage.textContent =
+        transactionEditFormMessage.textContent =
             error.message || "Erro ao atualizar a movimentação.";
+        transactionEditFormMessage.classList.remove("success");
+        transactionEditFormMessage.classList.add("error");
+    } finally {
+        saveTransactionEditButton.disabled = false;
+        saveTransactionEditButton.textContent = "Salvar alterações";
     }
 }
 
@@ -2630,29 +2668,56 @@ async function deleteBudget(budget) {
     }
 }
 
-async function updateBudgetLimit(budget) {
-    const answer = window.prompt(
-        `Novo limite mensal para "${budget.category}" (R$):`,
-        String(budget.monthly_limit),
-    );
+function updateBudgetLimit(budget) {
+    budgetEditForm.hidden = false;
+    budgetEditIdInput.value = String(budget.id);
+    budgetEditCategoryName.textContent = budget.category;
+    budgetEditLimitInput.value = String(budget.monthly_limit ?? "");
 
-    if (answer === null) {
+    budgetEditFormMessage.textContent = "";
+    budgetEditFormMessage.className = "form-feedback";
+    saveBudgetEditButton.disabled = false;
+    saveBudgetEditButton.textContent = "Salvar alterações";
+
+    budgetEditForm.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+    });
+    budgetEditLimitInput.focus();
+}
+
+function cancelBudgetEditing() {
+    budgetEditForm.reset();
+    budgetEditForm.hidden = true;
+    budgetEditFormMessage.textContent = "";
+    budgetEditFormMessage.className = "form-feedback";
+}
+
+async function submitBudgetEdit(event) {
+    event.preventDefault();
+
+    if (!budgetEditForm.reportValidity()) {
         return;
     }
 
-    const monthlyLimit = Number(answer.trim().replace(",", "."));
+    const budgetId = budgetEditIdInput.value;
+    const monthlyLimit = Number(budgetEditLimitInput.value);
 
-    if (!Number.isFinite(monthlyLimit) || monthlyLimit <= 0) {
-        showBudgetMessage(
-            "Informe um limite maior que zero.",
-            "error",
-        );
+    if (!budgetId || !Number.isFinite(monthlyLimit) || monthlyLimit <= 0) {
+        budgetEditFormMessage.textContent =
+            "Informe um limite mensal maior que zero.";
+        budgetEditFormMessage.className = "form-feedback error";
         return;
     }
+
+    saveBudgetEditButton.disabled = true;
+    saveBudgetEditButton.textContent = "Salvando...";
+    budgetEditFormMessage.textContent = "Salvando alterações...";
+    budgetEditFormMessage.className = "form-feedback";
 
     try {
         const response = await fetch(
-            `/budgets/${encodeURIComponent(budget.id)}`,
+            `/budgets/${encodeURIComponent(budgetId)}`,
             {
                 method: "PATCH",
                 headers: {
@@ -2674,19 +2739,18 @@ async function updateBudgetLimit(budget) {
             );
         }
 
-        showBudgetMessage(
-            "Limite atualizado com sucesso!",
-            "success",
-        );
-
+        cancelBudgetEditing();
+        showBudgetMessage("Limite atualizado com sucesso!", "success");
         await loadDashboard();
     } catch (error) {
         console.error("Erro ao atualizar orçamento:", error);
 
-        showBudgetMessage(
-            error.message || "Erro ao atualizar o limite.",
-            "error",
-        );
+        budgetEditFormMessage.textContent =
+            error.message || "Erro ao atualizar o limite.";
+        budgetEditFormMessage.className = "form-feedback error";
+    } finally {
+        saveBudgetEditButton.disabled = false;
+        saveBudgetEditButton.textContent = "Salvar alterações";
     }
 }
 
@@ -3337,6 +3401,12 @@ function initializeDashboard() {
     });
 
     transactionForm.addEventListener("submit", submitTransaction);
+
+    transactionEditForm.addEventListener("submit", submitTransactionEdit);
+    cancelTransactionEditButton.addEventListener(
+        "click",
+        cancelTransactionEditing,
+    );
     recurringTransactionForm.addEventListener(
         "submit",
         submitRecurringTransaction,
@@ -3355,6 +3425,9 @@ function initializeDashboard() {
     );
 
     budgetForm.addEventListener("submit", submitBudget);
+
+    budgetEditForm.addEventListener("submit", submitBudgetEdit);
+    cancelBudgetEditButton.addEventListener("click", cancelBudgetEditing);
     financialProfileForm.addEventListener(
         "submit",
         submitFinancialProfile,

@@ -48,6 +48,72 @@ def test_dashboard_page_includes_transaction_form():
         assert f'id="{element_id}"' in response.text
 
 
+
+def test_dashboard_includes_integrated_transaction_edit_form():
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+
+    for element_id in [
+        "transaction-edit-form",
+        "edit-transaction-id",
+        "edit-transaction-type",
+        "edit-transaction-description",
+        "edit-transaction-amount",
+        "edit-transaction-category",
+        "edit-transaction-date",
+        "transaction-edit-form-message",
+        "save-transaction-edit-button",
+        "cancel-transaction-edit-button",
+    ]:
+        assert f'id="{element_id}"' in response.text
+
+    javascript_response = client.get("/static/js/dashboard.js")
+    assert javascript_response.status_code == 200
+    javascript = javascript_response.text
+
+    assert "function editTransaction(transaction)" in javascript
+    assert "async function submitTransactionEdit(event)" in javascript
+    assert 'transactionEditForm.addEventListener("submit", submitTransactionEdit)' in javascript
+    assert 'method: "PATCH"' in javascript
+
+    edit_function = javascript.split(
+        "function editTransaction(transaction) {", 1
+    )[1].split("\nfunction cancelTransactionEditing()", 1)[0]
+
+    assert "window.prompt" not in edit_function
+    assert "transactionEditForm.hidden = false" in edit_function
+
+
+def test_dashboard_includes_integrated_budget_edit_form():
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+
+    for element_id in [
+        "budget-edit-form",
+        "budget-edit-id",
+        "budget-edit-category-name",
+        "budget-edit-limit",
+        "budget-edit-form-message",
+        "save-budget-edit-button",
+        "cancel-budget-edit-button",
+    ]:
+        assert f'id="{element_id}"' in response.text
+
+    assert 'id="budget-form" class="budget-form edit-only"' in response.text
+
+    javascript_response = client.get("/static/js/dashboard.js")
+    assert javascript_response.status_code == 200
+    javascript = javascript_response.text
+
+    assert "function updateBudgetLimit(budget)" in javascript
+    assert "async function submitBudgetEdit(event)" in javascript
+    assert "function cancelBudgetEditing()" in javascript
+    assert 'budgetEditForm.addEventListener("submit", submitBudgetEdit)' in javascript
+    assert 'cancelBudgetEditButton.addEventListener("click", cancelBudgetEditing)' in javascript
+    assert 'method: "PATCH"' in javascript
+
 def test_dashboard_javascript_handles_transaction_submission():
     response = client.get("/static/js/dashboard.js")
 

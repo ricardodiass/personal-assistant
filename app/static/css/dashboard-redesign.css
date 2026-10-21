@@ -1264,3 +1264,80 @@ body.dashboard-edit-mode .manage-area.active-edit-area {
     display: block !important;
     scroll-margin-top: 20px;
 }
+
+
+/* Formulário integrado para edição de movimentações. */
+.transaction-edit-form {
+    margin-top: 22px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+.transaction-edit-form[hidden] {
+    display: none !important;
+}
+
+.transaction-edit-form h3 {
+    margin: 0 0 18px;
+}
+
+.transaction-edit-form .financial-goal-form-grid {
+    margin-bottom: 16px;
+}
+
+.transaction-edit-form .message:empty {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .transaction-edit-form {
+        padding: 16px;
+    }
+}
+
+
+/* Formulário integrado para edição de orçamento. */
+.budget-edit-form {
+    margin: 18px 0;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+.budget-edit-form[hidden] {
+    display: none !important;
+}
+
+.budget-edit-form h3 {
+    margin: 0 0 16px;
+}
+
+.budget-edit-category-label {
+    margin: 0 0 16px;
+    color: var(--muted);
+}
+
+.budget-edit-form .form-field {
+    max-width: 440px;
+}
+
+.budget-edit-form .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+    .budget-edit-form {
+        padding: 16px;
+    }
+
+    .budget-edit-form .form-actions > button {
+        flex: 1 1 auto;
+    }
+}
