@@ -10,16 +10,30 @@
     >
     <title>Painel Financeiro | Personal Assistant</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossorigin
+    >
+    <link
+        href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
     <link
         rel="stylesheet"
         href="{{ url_for('static', path='css/dashboard.css') }}"
+    >
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/dashboard-redesign.css') }}"
     >
     <script
         src="{{ url_for('static', path='js/dashboard.js') }}"
         defer
     ></script>
 </head>
-<body>
+<body class="dashboard-view-mode">
     <div class="app-layout">
         <aside class="sidebar">
             <a href="/" class="brand" aria-label="Personal Assistant - início">
@@ -31,35 +45,35 @@
             </a>
 
             <nav class="navigation" aria-label="Navegação principal">
-                <span class="nav-label">PAINEL</span>
+                <span class="nav-label view-only">VISÃO GERAL</span>
 
-                <a href="#overview" class="nav-item active">
+                <a href="#overview" class="nav-item active view-only">
                     <span aria-hidden="true">▦</span>
                     Visão geral
                 </a>
 
-                <a href="#summary" class="nav-item">
+                <a href="#summary" class="nav-item view-only">
                     <span aria-hidden="true">＝</span>
-                    Resumo mensal
+                    Resumo do mês
                 </a>
 
-                <span class="nav-label">MOVIMENTAÇÕES</span>
+                <span class="nav-label view-only">ANÁLISES</span>
 
-                <a href="#new-transaction" class="nav-item">
-                    <span aria-hidden="true">＋</span>
-                    Nova movimentação
+                <a href="#category-chart-panel" class="nav-item view-only">
+                    <span aria-hidden="true">◔</span>
+                    Gastos por categoria
                 </a>
 
-                <a href="#recurring-transactions-panel" class="nav-item">
-                    <span aria-hidden="true">⟳</span>
-                    Movimentações recorrentes
+                <a href="#trend-chart-panel" class="nav-item view-only">
+                    <span aria-hidden="true">↗</span>
+                    Evolução mensal
                 </a>
 
-                <span class="nav-label">INTELIGÊNCIA E PLANEJAMENTO</span>
+                <span class="nav-label">PLANEJAMENTO</span>
 
-                <a href="#financial-insights" class="nav-item">
+                <a href="#financial-insights" class="nav-item view-only">
                     <span aria-hidden="true">✧</span>
-                    Inteligência financeira
+                    Saúde financeira
                 </a>
 
                 <a href="#financial-goals-panel" class="nav-item">
@@ -67,36 +81,32 @@
                     Metas financeiras
                 </a>
 
-                <span class="nav-label">ANÁLISES</span>
-
-                <a href="#category-chart-panel" class="nav-item">
-                    <span aria-hidden="true">◔</span>
-                    Gastos por categoria
+                <a href="#budgets" class="nav-item">
+                    <span aria-hidden="true">▤</span>
+                    Orçamentos
                 </a>
 
-                <a href="#trend-chart-panel" class="nav-item">
-                    <span aria-hidden="true">↗</span>
-                    Evolução mensal
+                <span class="nav-label edit-only">MOVIMENTAÇÕES</span>
+
+                <a href="#new-transaction" class="nav-item edit-only">
+                    <span aria-hidden="true">＋</span>
+                    Nova movimentação
                 </a>
 
-                <span class="nav-label">ORGANIZAÇÃO</span>
+                <a href="#recurring-transactions-panel" class="nav-item edit-only">
+                    <span aria-hidden="true">⟳</span>
+                    Recorrências
+                </a>
 
-                <a href="#transactions" class="nav-item">
+                <a href="#transactions" class="nav-item edit-only">
                     <span aria-hidden="true">↕</span>
                     Histórico de movimentações
                 </a>
 
-                <a href="#categories" class="nav-item">
+                <a href="#categories" class="nav-item edit-only">
                     <span aria-hidden="true">◇</span>
-                    Categorias
+                    Detalhamento por categoria
                 </a>
-
-                <a href="#budgets" class="nav-item">
-                    <span aria-hidden="true">◎</span>
-                    Orçamentos
-                </a>
-
-                <span class="nav-label">SISTEMA</span>
 
                 <a href="/docs" class="nav-item">
                     <span aria-hidden="true">⌘</span>
@@ -131,7 +141,7 @@
                             <option value="3">Março</option>
                             <option value="4">Abril</option>
                             <option value="5">Maio</option>
-                            <option value="6">Junho</option>
+                            <option value="6">6 meses</option>
                             <option value="7">Julho</option>
                             <option value="8">Agosto</option>
                             <option value="9">Setembro</option>
@@ -158,6 +168,16 @@
                         </button>
                     </div>
                 </div>
+                <button
+                    id="dashboard-edit-toggle"
+                    class="button-secondary dashboard-mode-toggle"
+                    type="button"
+                    aria-pressed="false"
+                    aria-label="Ativar modo de edição"
+                >
+                    <span aria-hidden="true">✎</span>
+                    Editar painel
+                </button>
             </header>
 
             <div
@@ -170,7 +190,7 @@
             </div>
 
             <section
-                class="metrics-grid"
+                class="metrics-grid view-only"
                 id="summary"
                 aria-label="Resumo financeiro"
             >
@@ -254,8 +274,465 @@
                 </article>
             </section>
 
-            <section
-                class="panel transaction-form-panel"
+<section class="charts-grid view-only" aria-label="Gráficos financeiros">
+                <article class="panel chart-panel view-only" id="category-chart-panel">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">DISTRIBUIÇÃO DE GASTOS</p>
+                            <h2>Despesas por categoria</h2>
+                        </div>
+                        <span class="panel-symbol" aria-hidden="true">◔</span>
+                    </div>
+
+                    <div id="category-chart" class="category-chart">
+                        <p class="empty-state">Carregando gastos por categoria...</p>
+                    </div>
+                </article>
+
+                <article class="panel chart-panel view-only" id="trend-chart-panel">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">EVOLUÇÃO FINANCEIRA</p>
+                            <h2 id="trend-chart-title">Últimos 6 meses</h2>
+                        </div>
+                        <div class="trend-chart-controls">
+                            <label class="trend-period-label" for="trend-period-select">
+                                Período
+                            </label>
+                            <select
+                                id="trend-period-select"
+                                class="trend-period-select"
+                                aria-label="Período de evolução financeira"
+                            >
+                                <option value="3">3 meses</option>
+                                <option value="6" selected>6 meses</option>
+                                <option value="12">12 meses</option>
+
+                            </select>
+                            <span class="panel-symbol" aria-hidden="true">↗</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-legend" aria-label="Legenda do gráfico">
+                        <span><i class="legend-dot income"></i>Receitas</span>
+                        <span><i class="legend-dot expense"></i> Despesas</span>
+                        <span><i class="legend-dot balance"></i> Saldo</span>
+                    </div>
+
+                    <div id="trend-chart" class="trend-chart">
+                        <p class="empty-state">Carregando evolução mensal...</p>
+                    </div>
+                </article>
+            </section>
+
+<section
+                class="panel financial-insights-panel view-only"
+                id="financial-insights"
+                aria-labelledby="financial-insights-title"
+            >
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">INTELIGÊNCIA FINANCEIRA</p>
+                        <h2 id="financial-insights-title">
+                            Como está sua saúde financeira?
+                        </h2>
+                        <p class="insights-subtitle">
+                            Uma análise do seu fluxo de caixa para ajudar
+                            você a tomar decisões mais conscientes.
+                        </p>
+                    </div>
+
+                    <span class="panel-symbol" aria-hidden="true">↗</span>
+                </div>
+
+                <div class="financial-insights-grid">
+                    <article class="insight-card income-usage-card">
+                        <p class="insight-label">Renda comprometida</p>
+
+                        <div class="income-usage-layout">
+                            <div
+                                id="financial-income-usage-ring"
+                                class="income-usage-ring"
+                                role="img"
+                                aria-label="Percentual da renda comprometido"
+                            >
+                                <div class="income-usage-ring-center">
+                                    <p
+                                        id="financial-income-usage"
+                                        class="insight-value"
+                                    >Calculando...</p>
+                                    <span class="income-usage-caption">da renda</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p
+                            id="financial-income-usage-detail"
+                            class="insight-description"
+                        >
+                            Percentual da renda consumido pelas despesas.
+                        </p>
+                    </article>
+
+                    <article class="insight-card">
+                        <p class="insight-label">Margem financeira do mês</p>
+                        <p
+                            id="financial-monthly-margin"
+                            class="insight-value"
+                        >Calculando...</p>
+                        <p
+                            id="financial-monthly-margin-detail"
+                            class="insight-description"
+                        >
+                            Diferença entre receitas e despesas registradas.
+                        </p>
+                    </article>
+
+                    <article class="insight-card">
+                        <p class="insight-label">Diagnóstico do período</p>
+                        <p
+                            id="financial-diagnosis-status"
+                            class="insight-status"
+                        >Analisando...</p>
+                        <p
+                            id="financial-diagnosis"
+                            class="insight-description"
+                        >
+                            A análise aparecerá após o carregamento dos dados.
+                        </p>
+                    </article>
+                </div>
+
+
+
+                <p class="insights-disclaimer">
+                    Análise baseada nas movimentações registradas para o
+                    período selecionado. Valores não cadastrados podem
+                    alterar o diagnóstico.
+                </p>
+            </section>
+
+<section
+                class="panel financial-goals-panel manage-area"
+                id="financial-goals-panel"
+                aria-labelledby="financial-goals-title"
+            >
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">PLANEJAMENTO FINANCEIRO</p>
+                        <h3 id="financial-goals-title">
+                            Metas Financeiras e Acompanhamento de Aportes
+                        </h3>
+                        <p class="insights-subtitle">
+                            Transforme seus objetivos em metas e acompanhe
+                            o dinheiro que você realmente conseguiu guardar.
+                        </p>
+                    </div>
+                    <span class="panel-symbol" aria-hidden="true">◎</span>
+                </div>
+
+                <div class="goals-summary-grid view-only">
+                    <article class="goal-summary-card">
+                        <span>Metas cadastradas</span>
+                        <strong id="goals-count">0</strong>
+                    </article>
+                    <article class="goal-summary-card">
+                        <span>Total acumulado</span>
+                        <strong id="goals-total-saved">R$ 0,00</strong>
+                    </article>
+                    <article class="goal-summary-card">
+                        <span>Valor total das metas</span>
+                        <strong id="goals-total-target">R$ 0,00</strong>
+                    </article>
+                </div>
+
+                <section
+                    class="goal-editor edit-only"
+                    aria-labelledby="create-goal-title"
+                >
+                    <h4 id="create-goal-title">Criar nova meta</h4>
+
+                    <form id="financial-goal-form">
+                        <div class="financial-goal-form-grid">
+                            <div class="form-field">
+                                <label for="goal-name">Nome da meta</label>
+                                <input
+                                    id="goal-name"
+                                    name="name"
+                                    type="text"
+                                    maxlength="100"
+                                    placeholder="Ex.: Reserva de emergência"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="goal-type">Tipo de meta</label>
+                                <select id="goal-type" name="goal_type" required>
+                                    <option value="reserva_emergencia">
+                                        Reserva de emergência
+                                    </option>
+                                    <option value="investimento">
+                                        Investimento
+                                    </option>
+                                    <option value="compra">Compra</option>
+                                    <option value="viagem">Viagem</option>
+                                    <option value="outro">Outro</option>
+                                </select>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="goal-target-amount">
+                                    Valor desejado (R$)
+                                </label>
+                                <input
+                                    id="goal-target-amount"
+                                    name="target_amount"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    placeholder="Ex.: 12000,00"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="goal-target-date">
+                                    Data desejada (opcional)
+                                </label>
+                                <input
+                                    id="goal-target-date"
+                                    name="target_date"
+                                    type="date"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button
+                                id="save-financial-goal-button"
+                                class="button-primary"
+                                type="submit"
+                            >
+                                Criar meta
+                            </button>
+                            <button
+                                id="cancel-goal-edit-button"
+                                class="button-secondary"
+                                type="button"
+                                hidden
+                            >
+                                Cancelar edição
+                            </button>
+                            <p
+                                id="financial-goal-form-message"
+                                class="form-feedback"
+                                role="status"
+                                aria-live="polite"
+                            ></p>
+                        </div>
+                    </form>
+                </section>
+
+                <section
+                    class="goal-editor edit-only"
+                    aria-labelledby="register-contribution-title"
+                >
+                    <h4 id="register-contribution-title">
+                        Registrar aporte realizado
+                    </h4>
+
+                    <form id="financial-contribution-form" class="edit-only">
+                        <div class="financial-goal-form-grid">
+                            <div class="form-field">
+                                <label for="contribution-goal-select">
+                                    Meta
+                                </label>
+                                <select
+                                    id="contribution-goal-select"
+                                    name="goal_id"
+                                    required
+                                    disabled
+                                >
+                                    <option value="">
+                                        Cadastre uma meta primeiro
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="contribution-amount">
+                                    Valor do aporte (R$)
+                                </label>
+                                <input
+                                    id="contribution-amount"
+                                    name="amount"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    placeholder="Ex.: 250,00"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="contribution-date">
+                                    Data do aporte
+                                </label>
+                                <input
+                                    id="contribution-date"
+                                    name="contribution_date"
+                                    type="date"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="contribution-notes">
+                                    Observação (opcional)
+                                </label>
+                                <input
+                                    id="contribution-notes"
+                                    name="notes"
+                                    type="text"
+                                    maxlength="200"
+                                    placeholder="Ex.: Aporte mensal"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button
+                                id="save-contribution-button"
+                                class="button-primary"
+                                type="submit"
+                                disabled
+                            >
+                                Registrar aporte
+                            </button>
+                            <button
+                                id="cancel-contribution-edit-button"
+                                class="button-secondary"
+                                type="button"
+                                hidden
+                            >
+                                Cancelar edição
+                            </button>
+                            <p
+                                id="financial-contribution-form-message"
+                                class="form-feedback"
+                                role="status"
+                                aria-live="polite"
+                            ></p>
+                        </div>
+                    </form>
+                </section>
+
+                <section
+                    class="goals-list-section"
+                    aria-labelledby="goals-list-title"
+                >
+                    <div class="goals-list-header">
+                        <h4 id="goals-list-title">Suas metas</h4>
+                        <button
+                            id="refresh-financial-goals-button"
+                            class="button-secondary"
+                            type="button"
+                        >
+                            Atualizar
+                        </button>
+                    </div>
+
+                    <div id="financial-goals-list" aria-live="polite">
+                        <p class="empty-state">
+                            Carregando suas metas financeiras...
+                        </p>
+                    </div>
+                </section>
+
+                <section
+                    class="contributions-history-section edit-only"
+                    aria-labelledby="contributions-history-title"
+                >
+                    <h4 id="contributions-history-title">
+                        Histórico de aportes
+                    </h4>
+                    <div id="financial-contributions-list" aria-live="polite">
+                        <p class="empty-state">
+                            Selecione uma meta para consultar seus aportes.
+                        </p>
+                    </div>
+                </section>
+            </section>
+
+<section class="panel manage-area" id="budgets">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">ACOMPANHAMENTO</p>
+                            <h2>Seus orçamentos</h2>
+                        </div>
+
+                        <span class="panel-symbol" aria-hidden="true">◎</span>
+                    </div>
+
+                    <div id="budgets-list" class="budgets-list">
+                        <p class="empty-state">
+                            Aguardando dados dos orçamentos...
+                        </p>
+                    </div>
+
+                    <div class="budget-form-divider edit-only"></div>
+
+                    <form id="budget-form" class="budget-form edit-only">
+                        <p class="eyebrow">NOVO ORÇAMENTO</p>
+
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="budget-category">Categoria</label>
+                                <input
+                                    id="budget-category"
+                                    name="category"
+                                    type="text"
+                                    maxlength="50"
+                                    placeholder="Ex.: Alimentação"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-field">
+                                <label for="budget-limit">Limite mensal (R$)</label>
+                                <input
+                                    id="budget-limit"
+                                    name="monthly_limit"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    placeholder="Ex.: 500,00"
+                                    required
+                                >
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button
+                                id="save-budget-button"
+                                class="button-primary"
+                                type="submit"
+                            >
+                                Salvar orçamento
+                            </button>
+
+                            <p
+                                id="budget-form-message"
+                                class="form-feedback"
+                                role="status"
+                                aria-live="polite"
+                            ></p>
+                        </div>
+                    </form>
+                </section>
+<section
+                class="panel transaction-form-panel edit-only manage-area"
                 id="new-transaction"
             >
                 <div class="panel-header">
@@ -357,8 +834,8 @@
                 </form>
             </section>
 
-            <section
-                class="panel recurring-transactions-panel"
+<section
+                class="panel recurring-transactions-panel edit-only manage-area"
                 id="recurring-transactions-panel"
             >
                 <div class="panel-header">
@@ -510,369 +987,7 @@
                 </div>
             </section>
 
-
-
-            <section
-                class="panel financial-insights-panel"
-                id="financial-insights"
-                aria-labelledby="financial-insights-title"
-            >
-                <div class="panel-header">
-                    <div>
-                        <p class="eyebrow">INTELIGÊNCIA FINANCEIRA</p>
-                        <h2 id="financial-insights-title">
-                            Como está sua saúde financeira?
-                        </h2>
-                        <p class="insights-subtitle">
-                            Uma análise do seu fluxo de caixa para ajudar
-                            você a tomar decisões mais conscientes.
-                        </p>
-                    </div>
-
-                    <span class="panel-symbol" aria-hidden="true">↗</span>
-                </div>
-
-                <div class="financial-insights-grid">
-                    <article class="insight-card">
-                        <p class="insight-label">Renda comprometida</p>
-                        <p
-                            id="financial-income-usage"
-                            class="insight-value"
-                        >Calculando...</p>
-                        <p
-                            id="financial-income-usage-detail"
-                            class="insight-description"
-                        >
-                            Percentual da renda consumido pelas despesas.
-                        </p>
-                    </article>
-
-                    <article class="insight-card">
-                        <p class="insight-label">Margem financeira do mês</p>
-                        <p
-                            id="financial-monthly-margin"
-                            class="insight-value"
-                        >Calculando...</p>
-                        <p
-                            id="financial-monthly-margin-detail"
-                            class="insight-description"
-                        >
-                            Diferença entre receitas e despesas registradas.
-                        </p>
-                    </article>
-
-                    <article class="insight-card">
-                        <p class="insight-label">Diagnóstico do período</p>
-                        <p
-                            id="financial-diagnosis-status"
-                            class="insight-status"
-                        >Analisando...</p>
-                        <p
-                            id="financial-diagnosis"
-                            class="insight-description"
-                        >
-                            A análise aparecerá após o carregamento dos dados.
-                        </p>
-                    </article>
-                </div>
-
-                <section
-                    class="financial-goals-panel"
-                    id="financial-goals-panel"
-                    aria-labelledby="financial-goals-title"
-                >
-                    <div class="panel-header">
-                        <div>
-                            <p class="eyebrow">PLANEJAMENTO FINANCEIRO</p>
-                            <h3 id="financial-goals-title">
-                                Metas Financeiras e Acompanhamento de Aportes
-                            </h3>
-                            <p class="insights-subtitle">
-                                Transforme seus objetivos em metas e acompanhe
-                                o dinheiro que você realmente conseguiu guardar.
-                            </p>
-                        </div>
-                        <span class="panel-symbol" aria-hidden="true">◎</span>
-                    </div>
-
-                    <div class="goals-summary-grid">
-                        <article class="goal-summary-card">
-                            <span>Metas cadastradas</span>
-                            <strong id="goals-count">0</strong>
-                        </article>
-                        <article class="goal-summary-card">
-                            <span>Total acumulado</span>
-                            <strong id="goals-total-saved">R$ 0,00</strong>
-                        </article>
-                        <article class="goal-summary-card">
-                            <span>Valor total das metas</span>
-                            <strong id="goals-total-target">R$ 0,00</strong>
-                        </article>
-                    </div>
-
-                    <section
-                        class="goal-editor"
-                        aria-labelledby="create-goal-title"
-                    >
-                        <h4 id="create-goal-title">Criar nova meta</h4>
-
-                        <form id="financial-goal-form">
-                            <div class="financial-goal-form-grid">
-                                <div class="form-field">
-                                    <label for="goal-name">Nome da meta</label>
-                                    <input
-                                        id="goal-name"
-                                        name="name"
-                                        type="text"
-                                        maxlength="100"
-                                        placeholder="Ex.: Reserva de emergência"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="form-field">
-                                    <label for="goal-type">Tipo de meta</label>
-                                    <select id="goal-type" name="goal_type" required>
-                                        <option value="reserva_emergencia">
-                                            Reserva de emergência
-                                        </option>
-                                        <option value="investimento">
-                                            Investimento
-                                        </option>
-                                        <option value="compra">Compra</option>
-                                        <option value="viagem">Viagem</option>
-                                        <option value="outro">Outro</option>
-                                    </select>
-                                </div>
-
-                                <div class="form-field">
-                                    <label for="goal-target-amount">
-                                        Valor desejado (R$)
-                                    </label>
-                                    <input
-                                        id="goal-target-amount"
-                                        name="target_amount"
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        placeholder="Ex.: 12000,00"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="form-field">
-                                    <label for="goal-target-date">
-                                        Data desejada (opcional)
-                                    </label>
-                                    <input
-                                        id="goal-target-date"
-                                        name="target_date"
-                                        type="date"
-                                    >
-                                </div>
-                            </div>
-
-                            <div class="form-actions">
-                                <button
-                                    id="save-financial-goal-button"
-                                    class="button-primary"
-                                    type="submit"
-                                >
-                                    Criar meta
-                                </button>
-                                <button
-                                    id="cancel-goal-edit-button"
-                                    class="button-secondary"
-                                    type="button"
-                                    hidden
-                                >
-                                    Cancelar edição
-                                </button>
-                                <p
-                                    id="financial-goal-form-message"
-                                    class="form-feedback"
-                                    role="status"
-                                    aria-live="polite"
-                                ></p>
-                            </div>
-                        </form>
-                    </section>
-
-                    <section
-                        class="goal-editor"
-                        aria-labelledby="register-contribution-title"
-                    >
-                        <h4 id="register-contribution-title">
-                            Registrar aporte realizado
-                        </h4>
-
-                        <form id="financial-contribution-form">
-                            <div class="financial-goal-form-grid">
-                                <div class="form-field">
-                                    <label for="contribution-goal-select">
-                                        Meta
-                                    </label>
-                                    <select
-                                        id="contribution-goal-select"
-                                        name="goal_id"
-                                        required
-                                        disabled
-                                    >
-                                        <option value="">
-                                            Cadastre uma meta primeiro
-                                        </option>
-                                    </select>
-                                </div>
-
-                                <div class="form-field">
-                                    <label for="contribution-amount">
-                                        Valor do aporte (R$)
-                                    </label>
-                                    <input
-                                        id="contribution-amount"
-                                        name="amount"
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        placeholder="Ex.: 250,00"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="form-field">
-                                    <label for="contribution-date">
-                                        Data do aporte
-                                    </label>
-                                    <input
-                                        id="contribution-date"
-                                        name="contribution_date"
-                                        type="date"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="form-field">
-                                    <label for="contribution-notes">
-                                        Observação (opcional)
-                                    </label>
-                                    <input
-                                        id="contribution-notes"
-                                        name="notes"
-                                        type="text"
-                                        maxlength="200"
-                                        placeholder="Ex.: Aporte mensal"
-                                    >
-                                </div>
-                            </div>
-
-                            <div class="form-actions">
-                                <button
-                                    id="save-contribution-button"
-                                    class="button-primary"
-                                    type="submit"
-                                    disabled
-                                >
-                                    Registrar aporte
-                                </button>
-                                <button
-                                    id="cancel-contribution-edit-button"
-                                    class="button-secondary"
-                                    type="button"
-                                    hidden
-                                >
-                                    Cancelar edição
-                                </button>
-                                <p
-                                    id="financial-contribution-form-message"
-                                    class="form-feedback"
-                                    role="status"
-                                    aria-live="polite"
-                                ></p>
-                            </div>
-                        </form>
-                    </section>
-
-                    <section
-                        class="goals-list-section"
-                        aria-labelledby="goals-list-title"
-                    >
-                        <div class="goals-list-header">
-                            <h4 id="goals-list-title">Suas metas</h4>
-                            <button
-                                id="refresh-financial-goals-button"
-                                class="button-secondary"
-                                type="button"
-                            >
-                                Atualizar
-                            </button>
-                        </div>
-
-                        <div id="financial-goals-list" aria-live="polite">
-                            <p class="empty-state">
-                                Carregando suas metas financeiras...
-                            </p>
-                        </div>
-                    </section>
-
-                    <section
-                        class="contributions-history-section"
-                        aria-labelledby="contributions-history-title"
-                    >
-                        <h4 id="contributions-history-title">
-                            Histórico de aportes
-                        </h4>
-                        <div id="financial-contributions-list" aria-live="polite">
-                            <p class="empty-state">
-                                Selecione uma meta para consultar seus aportes.
-                            </p>
-                        </div>
-                    </section>
-                </section>
-
-                <p class="insights-disclaimer">
-                    Análise baseada nas movimentações registradas para o
-                    período selecionado. Valores não cadastrados podem
-                    alterar o diagnóstico.
-                </p>
-            </section>
-
-            <section class="charts-grid" aria-label="Gráficos financeiros">
-                <article class="panel chart-panel" id="category-chart-panel">
-                    <div class="panel-header">
-                        <div>
-                            <p class="eyebrow">DISTRIBUIÇÃO DE GASTOS</p>
-                            <h2>Despesas por categoria</h2>
-                        </div>
-                        <span class="panel-symbol" aria-hidden="true">◔</span>
-                    </div>
-
-                    <div id="category-chart" class="category-chart">
-                        <p class="empty-state">Carregando gastos por categoria...</p>
-                    </div>
-                </article>
-
-                <article class="panel chart-panel" id="trend-chart-panel">
-                    <div class="panel-header">
-                        <div>
-                            <p class="eyebrow">EVOLUÇÃO FINANCEIRA</p>
-                            <h2>Últimos seis meses</h2>
-                        </div>
-                        <span class="panel-symbol" aria-hidden="true">↗</span>
-                    </div>
-
-                    <div class="chart-legend" aria-label="Legenda do gráfico">
-                        <span><i class="legend-dot income"></i>Receitas</span>
-                        <span><i class="legend-dot expense"></i> Despesas</span>
-                        <span><i class="legend-dot balance"></i> Saldo</span>
-                    </div>
-
-                    <div id="trend-chart" class="trend-chart">
-                        <p class="empty-state">Carregando evolução mensal...</p>
-                    </div>
-                </article>
-            </section>
-
-            <section class="panel transaction-history-panel" id="transactions">
+<section class="panel transaction-history-panel edit-only manage-area" id="transactions">
                 <div class="panel-header">
                     <div>
                         <p class="eyebrow">HISTÓRICO FINANCEIRO</p>
@@ -1003,8 +1118,15 @@
                 </div>
             </section>
 
-            <div class="content-grid">
-                <section class="panel" id="categories">
+
+
+
+
+
+
+
+
+<section class="panel edit-only manage-area" id="categories">
                     <div class="panel-header">
                         <div>
                             <p class="eyebrow">VISÃO DOS GASTOS</p>
@@ -1021,75 +1143,7 @@
                     </div>
                 </section>
 
-                <section class="panel" id="budgets">
-                    <div class="panel-header">
-                        <div>
-                            <p class="eyebrow">ACOMPANHAMENTO</p>
-                            <h2>Seus orçamentos</h2>
-                        </div>
-
-                        <span class="panel-symbol" aria-hidden="true">◎</span>
-                    </div>
-
-                    <div id="budgets-list" class="budgets-list">
-                        <p class="empty-state">
-                            Aguardando dados dos orçamentos...
-                        </p>
-                    </div>
-
-                    <div class="budget-form-divider"></div>
-
-                    <form id="budget-form" class="budget-form">
-                        <p class="eyebrow">NOVO ORÇAMENTO</p>
-
-                        <div class="form-grid">
-                            <div class="form-field">
-                                <label for="budget-category">Categoria</label>
-                                <input
-                                    id="budget-category"
-                                    name="category"
-                                    type="text"
-                                    maxlength="50"
-                                    placeholder="Ex.: Alimentação"
-                                    required
-                                >
-                            </div>
-
-                            <div class="form-field">
-                                <label for="budget-limit">Limite mensal (R$)</label>
-                                <input
-                                    id="budget-limit"
-                                    name="monthly_limit"
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    placeholder="Ex.: 500,00"
-                                    required
-                                >
-                            </div>
-                        </div>
-
-                        <div class="form-actions">
-                            <button
-                                id="save-budget-button"
-                                class="button-primary"
-                                type="submit"
-                            >
-                                Salvar orçamento
-                            </button>
-
-                            <p
-                                id="budget-form-message"
-                                class="form-feedback"
-                                role="status"
-                                aria-live="polite"
-                            ></p>
-                        </div>
-                    </form>
-                </section>
-            </div>
-
-            <footer class="page-footer">
+<footer class="page-footer">
                 <span>Personal Assistant</span>
                 <span>Controle financeiro pessoal</span>
             </footer>
