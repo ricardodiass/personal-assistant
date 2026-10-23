@@ -891,3 +891,15 @@ def test_this_week_category_expenses_reply_only_sums_requested_category():
                     )
                 )
             db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Quanto gastei este mês?", "expenses"),
+        ("Qual é meu saldo?", "summary"),
+        ("Me mostra minhas despesas", "expenses"),
+    ],
+)
+def test_parse_natural_language_financial_queries(message, expected):
+    assert parse_financial_query(message) == expected

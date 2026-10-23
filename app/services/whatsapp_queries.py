@@ -34,6 +34,7 @@ SUMMARY_COMMANDS = {
     "resumo do mes",
     "resumo mensal",
     "resumo financeiro do mes",
+    "qual e meu saldo",
 }
 
 EXPENSE_COMMANDS = {
@@ -42,6 +43,9 @@ EXPENSE_COMMANDS = {
     "despesas",
     "despesas do mes",
     "despesas do mes atual",
+    "quanto gastei este mes",
+    "quanto gastei neste mes",
+    "me mostra minhas despesas",
 }
 
 PREVIOUS_MONTH_EXPENSE_COMMANDS = {
