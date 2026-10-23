@@ -1437,5 +1437,47 @@
             </footer>
         </main>
     </div>
+
+<div
+    id="confirmation-dialog"
+    class="confirmation-dialog-overlay"
+    hidden
+>
+    <section
+        class="confirmation-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirmation-dialog-title"
+        aria-describedby="confirmation-dialog-message"
+        tabindex="-1"
+    >
+        <div class="confirmation-dialog-icon" aria-hidden="true">!</div>
+
+        <div class="confirmation-dialog-content">
+            <p class="eyebrow">CONFIRMAÇÃO</p>
+            <h2 id="confirmation-dialog-title">Confirmar ação</h2>
+            <p id="confirmation-dialog-message"></p>
+        </div>
+
+        <div class="confirmation-dialog-actions">
+            <button
+                type="button"
+                id="cancel-confirmation-button"
+                class="button-secondary"
+            >
+                Cancelar
+            </button>
+
+            <button
+                type="button"
+                id="accept-confirmation-button"
+                class="button-danger"
+            >
+                Confirmar
+            </button>
+        </div>
+    </section>
+</div>
+
 </body>
 </html>

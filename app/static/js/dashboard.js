@@ -1,5 +1,166 @@
 "use strict";
 
+function requestConfirmation(options = {}) {
+    if (typeof options === "string") {
+        const message = options;
+        const normalized = message.toLocaleLowerCase("pt-BR");
+        let title = "Confirmar ação";
+        let confirmLabel = "Confirmar";
+        let danger = true;
+
+        if (normalized.includes("recorrência")) {
+            if (normalized.includes("reativar")) {
+                title = "Reativar recorrência";
+                confirmLabel = "Reativar";
+                danger = false;
+            } else if (normalized.includes("desativar")) {
+                title = "Desativar recorrência";
+                confirmLabel = "Desativar";
+            } else {
+                title = "Excluir recorrência";
+                confirmLabel = "Excluir";
+            }
+        } else if (normalized.includes("orçamento")) {
+            title = "Excluir orçamento";
+            confirmLabel = "Excluir";
+        } else if (normalized.includes("meta")) {
+            title = "Excluir meta financeira";
+            confirmLabel = "Excluir";
+        } else if (normalized.includes("aporte")) {
+            title = "Excluir aporte";
+            confirmLabel = "Excluir";
+        } else if (normalized.includes("deseja realmente excluir")) {
+            title = "Excluir movimentação";
+            confirmLabel = "Excluir";
+        } else if (normalized.startsWith("excluir")) {
+            title = "Confirmar exclusão";
+            confirmLabel = "Excluir";
+        }
+
+        options = { title, message, confirmLabel, danger };
+    }
+
+    const {
+        title = "Confirmar ação",
+        message = "Deseja continuar?",
+        confirmLabel = "Confirmar",
+        danger = true,
+    } = options;
+
+    const overlay = document.getElementById("confirmation-dialog");
+    const dialog = overlay?.querySelector(".confirmation-dialog");
+    const titleElement = document.getElementById("confirmation-dialog-title");
+    const messageElement = document.getElementById(
+        "confirmation-dialog-message",
+    );
+    const cancelButton = document.getElementById(
+        "cancel-confirmation-button",
+    );
+    const confirmButton = document.getElementById(
+        "accept-confirmation-button",
+    );
+
+    if (
+        !overlay
+        || !dialog
+        || !titleElement
+        || !messageElement
+        || !cancelButton
+        || !confirmButton
+    ) {
+        console.error("Não foi possível abrir o diálogo de confirmação.");
+        return Promise.resolve(false);
+    }
+
+    return new Promise((resolve) => {
+        const previouslyFocused = document.activeElement;
+        let settled = false;
+
+        function finish(confirmed) {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            overlay.hidden = true;
+            cancelButton.removeEventListener("click", handleCancel);
+            confirmButton.removeEventListener("click", handleConfirm);
+            overlay.removeEventListener("click", handleOverlayClick);
+            document.removeEventListener("keydown", handleKeydown);
+            document.body.classList.remove("confirmation-dialog-open");
+
+            if (previouslyFocused instanceof HTMLElement) {
+                previouslyFocused.focus();
+            }
+
+            resolve(confirmed);
+        }
+
+        function handleCancel() {
+            finish(false);
+        }
+
+        function handleConfirm() {
+            finish(true);
+        }
+
+        function handleOverlayClick(event) {
+            if (event.target === overlay) {
+                finish(false);
+            }
+        }
+
+        function handleKeydown(event) {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                finish(false);
+                return;
+            }
+
+            if (event.key !== "Tab") {
+                return;
+            }
+
+            const focusable = [cancelButton, confirmButton].filter(
+                (button) => !button.disabled,
+            );
+
+            if (!focusable.length) {
+                return;
+            }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (
+                !event.shiftKey
+                && document.activeElement === last
+            ) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+
+        titleElement.textContent = title;
+        messageElement.textContent = message;
+        confirmButton.textContent = confirmLabel;
+        confirmButton.classList.toggle("button-danger", danger);
+        confirmButton.classList.toggle("button-primary", !danger);
+
+        cancelButton.addEventListener("click", handleCancel);
+        confirmButton.addEventListener("click", handleConfirm);
+        overlay.addEventListener("click", handleOverlayClick);
+        document.addEventListener("keydown", handleKeydown);
+        document.body.classList.add("confirmation-dialog-open");
+
+        overlay.hidden = false;
+        cancelButton.focus();
+    });
+}
+
 const monthInput = document.getElementById("month");
 const yearInput = document.getElementById("year");
 const refreshButton = document.getElementById("refresh-button");
@@ -2193,7 +2354,7 @@ async function submitFinancialContribution(event) {
 }
 
 async function deleteFinancialGoal(goalId, goalName) {
-    if (!window.confirm(
+    if (!await requestConfirmation(
         `Excluir a meta "${goalName}" e seu histórico de aportes?`,
     )) {
         return;
@@ -2505,7 +2666,7 @@ async function submitTransactionEdit(event) {
 }
 
 async function deleteTransaction(transaction) {
-    const confirmed = window.confirm(
+    const confirmed = await requestConfirmation(
         `Deseja realmente excluir "${transaction.description}"? Esta ação não pode ser desfeita.`,
     );
 
@@ -2622,7 +2783,7 @@ async function submitBudget(event) {
 }
 
 async function deleteBudget(budget) {
-    const confirmed = window.confirm(
+    const confirmed = await requestConfirmation(
         `Deseja realmente excluir o orçamento de "${budget.category}" ` +
         `referente a ${String(budget.month).padStart(2, "0")}/${budget.year}? ` +
         "Essa ação não pode ser desfeita.",
@@ -2755,7 +2916,7 @@ async function submitBudgetEdit(event) {
 }
 
 async function deleteFinancialContribution(contributionId, amount) {
-    if (!window.confirm(
+    if (!await requestConfirmation(
         `Excluir o aporte de ${formatCurrency(amount)}? O progresso da meta será recalculado.`,
     )) {
         return;
@@ -3249,7 +3410,7 @@ async function handleRecurringTransactionsListClick(event) {
     }
 
     if (button.dataset.recurringAction === "delete") {
-        const confirmed = window.confirm(
+        const confirmed = await requestConfirmation(
             `Excluir a recorrência "${recurrence.description}"? `
             + "As movimentações já registradas serão mantidas no histórico.",
         );
@@ -3307,7 +3468,7 @@ async function handleRecurringTransactionsListClick(event) {
     const actionLabel = newActiveState ? "reativar" : "desativar";
 
     if (
-        !window.confirm(
+        !await requestConfirmation(
             `Deseja ${actionLabel} a recorrência "${recurrence.description}"?`,
         )
     ) {
