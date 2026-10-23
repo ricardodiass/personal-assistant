@@ -2070,7 +2070,9 @@ async function loadInvestmentRecommendation(year, month) {
         const recommendation = await response.json();
 
         investmentRecommendationStatus.textContent =
-            "Recomendação atualizada";
+            recommendation.status === "insufficient_history"
+                ? "Histórico insuficiente"
+                : "Recomendação atualizada";
         investmentRecommendationText.textContent =
             recommendation.recomendacao;
         investmentCurrentReserve.textContent =
@@ -2081,10 +2083,14 @@ async function loadInvestmentRecommendation(year, month) {
                 : formatCurrency(recommendation.meta_reserva);
         investmentAvailableMargin.textContent =
             formatCurrency(recommendation.margem_apos_compromissos);
-        investmentSuggestedAmount.textContent =
-            formatCurrency(recommendation.investimento_sugerido);
-        investmentReserveContribution.textContent =
-            formatCurrency(recommendation.aporte_sugerido_para_reserva);
+        const hasInsufficientHistory =
+            recommendation.status === "insufficient_history";
+        investmentSuggestedAmount.textContent = hasInsufficientHistory
+            ? "Aguardando histórico"
+            : formatCurrency(recommendation.investimento_sugerido);
+        investmentReserveContribution.textContent = hasInsufficientHistory
+            ? "Aguardando histórico"
+            : formatCurrency(recommendation.aporte_sugerido_para_reserva);
         investmentRecommendationNote.textContent =
             recommendation.meta_reserva == null
                 ? `${recommendation.observacao} Histórico com movimentações: ${recommendation.meses_com_movimentacoes}/3 meses necessários para definir a meta.`

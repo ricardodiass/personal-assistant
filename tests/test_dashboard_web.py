@@ -303,3 +303,19 @@ def test_dashboard_confirmation_dialog_has_responsive_styles():
     assert ".button-danger" in css
     assert "@media (max-width: 520px)" in css
     assert "@media (prefers-reduced-motion: reduce)" in css
+
+
+def test_dashboard_shows_pending_state_for_insufficient_investment_history():
+    response = client.get("/static/js/dashboard.js")
+
+    assert response.status_code == 200
+    javascript = response.text
+
+    assert 'recommendation.status === "insufficient_history"' in javascript
+    assert 'const hasInsufficientHistory =' in javascript
+    assert 'investmentSuggestedAmount.textContent = hasInsufficientHistory' in javascript
+    assert 'investmentReserveContribution.textContent = hasInsufficientHistory' in javascript
+    assert javascript.count('"Aguardando histórico"') >= 3
+    assert 'formatCurrency(recommendation.investimento_sugerido)' in javascript
+    assert 'formatCurrency(recommendation.aporte_sugerido_para_reserva)' in javascript
+    assert '"Histórico insuficiente"' in javascript
