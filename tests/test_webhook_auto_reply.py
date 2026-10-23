@@ -339,3 +339,45 @@ def test_auto_reply_expense_query_command(monkeypatch):
     assert len(sent_messages) == 1
     assert sent_messages[0]["to"] == "5511999999999"
     assert "Gastos do mês" in sent_messages[0]["body"]
+
+
+def test_auto_reply_handles_greetings_thanks_and_help(monkeypatch):
+    monkeypatch.setattr(settings, "whatsapp_app_secret", APP_SECRET)
+    monkeypatch.setattr(settings, "whatsapp_auto_reply_enabled", True)
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.process_incoming_message",
+        lambda *args, **kwargs: {
+            "duplicate": False,
+            "status": "ignored",
+            "transaction": None,
+        },
+    )
+
+    sent_messages = []
+
+    async def fake_send_text_message(to, body):
+        sent_messages.append({"to": to, "body": body})
+        return {}
+
+    monkeypatch.setattr(
+        "app.api.routes.webhook.send_text_message",
+        fake_send_text_message,
+    )
+
+    scenarios = [
+        ("Oi", "Olá"),
+        ("Bom dia!", "Bom dia"),
+        ("Obrigado", "Por nada"),
+        ("ajuda", "Posso ajudar"),
+    ]
+
+    for index, (message, expected_reply) in enumerate(scenarios):
+        response = send_signed_message(
+            monkeypatch,
+            message_id=f"wamid.conversation-test-{index}",
+            text=message,
+        )
+
+        assert response.status_code == 200
+        assert expected_reply.lower() in sent_messages[-1]["body"].lower()

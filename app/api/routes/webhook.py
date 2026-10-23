@@ -87,14 +87,19 @@ def resolve_user_for_sender(db: Session, sender: str) -> UserModel | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def build_auto_reply(result: dict) -> str:
+def build_auto_reply(
+    result: dict,
+    text: str | None = None,
+) -> str:
     transaction = result.get("transaction")
 
     if result["status"] == "processed" and transaction is not None:
         amount = f"{transaction.amount:,.2f}"
         amount = amount.replace(",", "X").replace(".", ",").replace("X", ".")
 
-        transaction_type = "Receita" if transaction.type == "receita" else "Despesa"
+        transaction_type = (
+            "Receita" if transaction.type == "receita" else "Despesa"
+        )
 
         return (
             "✅ Movimentação registrada!\n"
@@ -104,11 +109,57 @@ def build_auto_reply(result: dict) -> str:
             f"Categoria: {transaction.category}"
         )
 
+    normalized_text = re.sub(
+        r"[^\w\s]",
+        "",
+        (text or "").casefold(),
+    )
+    normalized_text = re.sub(r"\s+", " ", normalized_text).strip()
+
+    if normalized_text in {"oi", "olá", "ola", "oie", "opa"}:
+        return (
+            "Olá! 👋 Sou seu assistente financeiro. "
+            "Posso ajudar a registrar receitas e despesas ou consultar "
+            "suas finanças. Envie *ajuda* para ver os comandos."
+        )
+
+    if normalized_text in {"bom dia", "boa tarde", "boa noite"}:
+        greeting = normalized_text.capitalize()
+        return f"{greeting}! 😊 Como posso ajudar com suas finanças hoje?"
+
+    if normalized_text in {
+        "obrigado",
+        "obrigada",
+        "muito obrigado",
+        "muito obrigada",
+        "valeu",
+    }:
+        return "Por nada! 😊 Estou por aqui para ajudar com suas finanças."
+
+    if normalized_text in {
+        "ajuda",
+        "menu",
+        "comandos",
+        "o que você faz",
+        "o que voce faz",
+    }:
+        return (
+            "Posso ajudar com suas finanças! 💰\n\n"
+            "• Registrar despesa: Gastei 35,90 no almoço\n"
+            "• Registrar receita: Recebi 200,00 de freelance\n"
+            "• Consultar saldo: saldo\n"
+            "• Ver gastos do mês: gastos do mês\n"
+            "• Ver gastos de hoje: gastos de hoje\n"
+            "• Consultar despesas por categoria: gastos com alimentação"
+        )
+
     return (
-        "Não consegui identificar uma movimentação financeira.\n\n"
-        "Experimente enviar uma mensagem neste formato:\n"
+        "Não consegui identificar sua mensagem. Posso ajudar com consultas "
+        "financeiras ou registrar uma movimentação.\n\n"
+        "Exemplos de lançamento:\n"
         "• Gastei 35,90 no almoço\n"
-        "• Recebi 200,00 de freelance"
+        "• Recebi 200,00 de freelance\n\n"
+        "Envie *ajuda* para ver os comandos disponíveis."
     )
 
 
@@ -218,8 +269,7 @@ async def receive_webhook(
                     if query_type:
                         reply = build_financial_query_reply(db, user.id, query_type)
                     else:
-                        reply = build_auto_reply(result)
-
+                        reply = build_auto_reply(result, extracted['text'])
                     try:
                         await send_text_message(sender, reply)
                     except (
