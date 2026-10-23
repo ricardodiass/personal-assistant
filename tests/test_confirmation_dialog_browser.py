@@ -70,6 +70,31 @@ def test_confirmation_dialog_browser_interactions():
     const transactionsMessage = { textContent: "" };
     let deleteFetchCalls = [];
     let deleteDashboardReloads = 0;
+    let financialGoalLoads = 0;
+    let recurringLoads = 0;
+    let currentRecurringTransactions = [];
+    let editingGoalId = null;
+    let editingContributionId = null;
+
+    function formatCurrency(amount) {
+        return String(amount);
+    }
+
+    function cancelGoalEditing() {}
+    function cancelContributionEditing() {}
+
+    async function loadFinancialGoals() {
+        financialGoalLoads += 1;
+    }
+
+    async function loadRecurringTransactions() {
+        recurringLoads += 1;
+    }
+
+    function showFinancialGoalMessage() {}
+    function showBudgetMessage() {}
+    function showContributionMessage() {}
+    function showRecurringTransactionsMessage() {}
 
     window.fetch = async function(url, options = {}) {
         deleteFetchCalls.push({ url: String(url), options });
@@ -244,43 +269,11 @@ def test_confirmation_dialog_browser_interactions():
         cancelButton.focus();
     });
 }
-    async function deleteTransaction(transaction) {
-    const confirmed = await requestConfirmation(
-        `Deseja realmente excluir "${transaction.description}"? Esta ação não pode ser desfeita.`,
-    );
-
-    if (!confirmed) {
-        return;
-    }
-
-    try {
-        const response = await fetch(
-            `/transactions/${encodeURIComponent(transaction.id)}`,
-            {
-                method: "DELETE",
-            },
-        );
-
-        if (!response.ok) {
-            throw new Error(
-                await readErrorMessage(
-                    response,
-                    "Não foi possível excluir a movimentação.",
-                ),
-            );
-        }
-
-        transactionsMessage.textContent =
-            "Movimentação excluída com sucesso.";
-
-        await loadDashboard();
-    } catch (error) {
-        console.error("Erro ao excluir movimentação:", error);
-
-        transactionsMessage.textContent =
-            error.message || "Erro ao excluir a movimentação.";
-    }
-}
+    /* DELETE_TRANSACTION_FUNCTION */
+/* DELETE_FINANCIAL_GOAL_FUNCTION */
+/* DELETE_BUDGET_FUNCTION */
+/* DELETE_FINANCIAL_CONTRIBUTION_FUNCTION */
+/* RECURRING_HANDLER_FUNCTION */
     </script>
 
     <script>
@@ -422,6 +415,116 @@ def test_confirmation_dialog_browser_interactions():
                 "Mensagem de sucesso é exibida após a exclusão",
             );
 
+            async function verifyDeleteFlow(
+                label,
+                action,
+                expectedUrl,
+                completionCheck,
+            ) {
+                deleteFetchCalls = [];
+                deleteDashboardReloads = 0;
+                financialGoalLoads = 0;
+                recurringLoads = 0;
+
+                const cancellation = action();
+
+                assert(
+                    !overlay.hidden,
+                    `${label}: diálogo aparece antes da exclusão`,
+                );
+
+                cancelButton.click();
+                await cancellation;
+
+                assert(
+                    deleteFetchCalls.length === 0,
+                    `${label}: cancelar não envia requisição`,
+                );
+                assert(
+                    overlay.hidden,
+                    `${label}: cancelar fecha o diálogo`,
+                );
+
+                const confirmation = action();
+
+                assert(
+                    !overlay.hidden,
+                    `${label}: diálogo abre novamente`,
+                );
+
+                confirmButton.click();
+                await confirmation;
+
+                assert(
+                    deleteFetchCalls.length === 1,
+                    `${label}: confirmar envia uma requisição`,
+                );
+                assert(
+                    deleteFetchCalls[0].url === expectedUrl,
+                    `${label}: URL correta`,
+                );
+                assert(
+                    deleteFetchCalls[0].options.method === "DELETE",
+                    `${label}: método DELETE`,
+                );
+                assert(
+                    completionCheck(),
+                    `${label}: operação concluída após confirmar`,
+                );
+            }
+
+            await verifyDeleteFlow(
+                "Meta financeira",
+                () => deleteFinancialGoal(52003, "Meta fictícia"),
+                "/financial-goals/52003",
+                () => financialGoalLoads === 1,
+            );
+
+            await verifyDeleteFlow(
+                "Orçamento",
+                () => deleteBudget({
+                    id: 52004,
+                    category: "Lazer",
+                    month: 10,
+                    year: 2026,
+                }),
+                "/budgets/52004",
+                () => deleteDashboardReloads === 1,
+            );
+
+            await verifyDeleteFlow(
+                "Aporte",
+                () => deleteFinancialContribution(52005, 100),
+                "/financial-goals/contributions/52005",
+                () => financialGoalLoads === 1,
+            );
+
+            const recurringButton = document.createElement("button");
+            recurringButton.dataset.recurringAction = "delete";
+            recurringButton.dataset.recurringId = "52006";
+            recurringButton.textContent = "Excluir recorrência";
+            document.body.append(recurringButton);
+
+            currentRecurringTransactions = [{
+                id: "52006",
+                description: "Recorrência fictícia",
+                active: true,
+            }];
+
+            await verifyDeleteFlow(
+                "Recorrência",
+                () => handleRecurringTransactionsListClick({
+                    target: recurringButton,
+                }),
+                "/recurring-transactions/52006",
+                () => recurringLoads === 1,
+            );
+
+            assert(
+                recurringButton.disabled,
+                "Recorrência fica desativada durante a exclusão confirmada",
+            );
+
             output.dataset.status = "passed";
             output.textContent = "PASS: " + checks.join(" | ");
         } catch (error) {
@@ -438,6 +541,50 @@ def test_confirmation_dialog_browser_interactions():
         "/* REQUEST_CONFIRMATION_FUNCTION */",
         confirmation_function,
     )
+
+    function_regions = {
+        "DELETE_TRANSACTION_FUNCTION": (
+            "async function deleteTransaction(transaction) {",
+            "\n\nasync function submitBudget(",
+        ),
+        "DELETE_FINANCIAL_GOAL_FUNCTION": (
+            "async function deleteFinancialGoal(goalId, goalName) {",
+            "\n\nasync function loadDashboard(",
+        ),
+        "DELETE_BUDGET_FUNCTION": (
+            "async function deleteBudget(budget) {",
+            "\n\nfunction updateBudgetLimit(",
+        ),
+        "DELETE_FINANCIAL_CONTRIBUTION_FUNCTION": (
+            "async function deleteFinancialContribution(contributionId, amount) {",
+            "\n\nfunction initializeSectionNavigation(",
+        ),
+        "RECURRING_HANDLER_FUNCTION": (
+            "async function handleRecurringTransactionsListClick(event) {",
+            "\n\nfunction initializeDashboard(",
+        ),
+    }
+
+    for marker, (function_start_marker, function_end_marker) in (
+        function_regions.items()
+    ):
+        function_start = javascript.find(function_start_marker)
+        if function_start == -1:
+            pytest.fail(f"Função não encontrada no dashboard: {marker}")
+
+        function_end = javascript.find(function_end_marker, function_start)
+        if function_end == -1:
+            pytest.fail(f"Final da função não encontrado: {marker}")
+
+        html_marker = f"/* {marker} */"
+        if html.count(html_marker) != 1:
+            pytest.fail(f"Marcador inválido no HTML de teste: {marker}")
+
+        html = html.replace(
+            html_marker,
+            javascript[function_start:function_end],
+            1,
+        )
 
     with tempfile.NamedTemporaryFile(
         mode="w",
