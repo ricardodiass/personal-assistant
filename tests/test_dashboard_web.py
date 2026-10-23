@@ -255,3 +255,51 @@ def test_dashboard_javascript_supports_editing_goals_and_contributions():
         "Aporte corrigido; progresso recalculado.",
     ]:
         assert expected in javascript
+
+
+def test_dashboard_includes_integrated_confirmation_dialog():
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+
+    for element_id in [
+        "confirmation-dialog",
+        "confirmation-dialog-title",
+        "confirmation-dialog-message",
+        "cancel-confirmation-button",
+        "accept-confirmation-button",
+    ]:
+        assert f'id="{element_id}"' in response.text
+
+    assert 'role="alertdialog"' in response.text
+    assert 'aria-modal="true"' in response.text
+    assert 'class="confirmation-dialog-overlay"' in response.text
+
+
+def test_dashboard_javascript_uses_custom_confirmation_dialog():
+    response = client.get("/static/js/dashboard.js")
+
+    assert response.status_code == 200
+    javascript = response.text
+
+    assert "function requestConfirmation(" in javascript
+    assert "window.confirm(" not in javascript
+    assert javascript.count("await requestConfirmation(") == 6
+    assert 'event.key === "Escape"' in javascript
+    assert "cancelButton.addEventListener" in javascript
+    assert "confirmButton.addEventListener" in javascript
+
+
+def test_dashboard_confirmation_dialog_has_responsive_styles():
+    response = client.get("/static/css/dashboard-redesign.css")
+
+    assert response.status_code == 200
+    css = response.text
+
+    assert ".confirmation-dialog-overlay" in css
+    assert ".confirmation-dialog-overlay[hidden]" in css
+    assert ".confirmation-dialog" in css
+    assert ".confirmation-dialog-actions" in css
+    assert ".button-danger" in css
+    assert "@media (max-width: 520px)" in css
+    assert "@media (prefers-reduced-motion: reduce)" in css
