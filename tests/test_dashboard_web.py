@@ -319,3 +319,18 @@ def test_dashboard_shows_pending_state_for_insufficient_investment_history():
     assert 'formatCurrency(recommendation.investimento_sugerido)' in javascript
     assert 'formatCurrency(recommendation.aporte_sugerido_para_reserva)' in javascript
     assert '"Histórico insuficiente"' in javascript
+
+
+def test_dashboard_formats_investment_values_when_history_is_sufficient():
+    response = client.get("/static/js/dashboard.js")
+
+    assert response.status_code == 200
+    javascript = response.text
+
+    assert '''investmentSuggestedAmount.textContent = hasInsufficientHistory
+            ? "Aguardando histórico"
+            : formatCurrency(recommendation.investimento_sugerido);''' in javascript
+
+    assert '''investmentReserveContribution.textContent = hasInsufficientHistory
+            ? "Aguardando histórico"
+            : formatCurrency(recommendation.aporte_sugerido_para_reserva);''' in javascript
