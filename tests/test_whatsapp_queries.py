@@ -17,6 +17,7 @@ from app.services.whatsapp_queries import (
     get_month_totals,
     get_previous_month_date,
     parse_financial_query,
+    resolve_named_date_range,
 )
 
 
@@ -996,7 +997,9 @@ def test_previous_week_category_expenses_reply_only_sums_requested_category():
             query_type = parse_financial_query(
                 f"Quanto gastei com {category} na semana passada?"
             )
-            assert query_type == f"expenses_category_previous_week:{category.casefold()}"
+            assert (
+                query_type == f"expenses_category_previous_week:{category.casefold()}"
+            )
 
             reply = build_financial_query_reply(
                 db,
@@ -1146,3 +1149,192 @@ def test_custom_date_range_rejects_invalid_calendar_dates():
         )
 
     assert "não existem em Fevereiro de 2096" in reply
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (
+            "Quanto gastei com alimentação de 20 de setembro a 5 de outubro?",
+            "expenses_category_named_date_range:20:setembro:5:outubro:alimentacao",
+        ),
+        (
+            "Gastos com transporte de 20 de dezembro a 5 de janeiro",
+            "expenses_category_named_date_range:20:dezembro:5:janeiro:transporte",
+        ),
+        (
+            "Despesas com moradia de 1 de janeiro a 31 de janeiro",
+            "expenses_category_named_date_range:1:janeiro:31:janeiro:moradia",
+        ),
+    ],
+)
+def test_parse_category_expenses_named_month_range(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+@pytest.mark.parametrize(
+    ("start_day", "start_month", "end_day", "end_month", "reference_date", "expected"),
+    [
+        (
+            20,
+            "setembro",
+            5,
+            "outubro",
+            date(2026, 10, 26),
+            (date(2026, 9, 20), date(2026, 10, 5)),
+        ),
+        (
+            20,
+            "dezembro",
+            5,
+            "janeiro",
+            date(2026, 10, 26),
+            (date(2025, 12, 20), date(2026, 1, 5)),
+        ),
+        (
+            1,
+            "janeiro",
+            31,
+            "janeiro",
+            date(2026, 10, 26),
+            (date(2026, 1, 1), date(2026, 1, 31)),
+        ),
+    ],
+)
+def test_resolve_named_date_range_returns_expected_dates(
+    start_day,
+    start_month,
+    end_day,
+    end_month,
+    reference_date,
+    expected,
+):
+    assert (
+        resolve_named_date_range(
+            start_day,
+            start_month,
+            end_day,
+            end_month,
+            reference_date,
+        )
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("start_day", "start_month", "end_day", "end_month"),
+    [
+        (30, "fevereiro", 1, "março"),
+        (1, "mes_inexistente", 5, "janeiro"),
+    ],
+)
+def test_resolve_named_date_range_rejects_invalid_dates(
+    start_day,
+    start_month,
+    end_day,
+    end_month,
+):
+    assert (
+        resolve_named_date_range(
+            start_day,
+            start_month,
+            end_day,
+            end_month,
+            date(2026, 10, 26),
+        )
+        is None
+    )
+
+
+def test_named_date_range_reply_filters_category_and_dates():
+    reference_date = date(2096, 3, 1)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa no início do intervalo",
+                    amount=Decimal("40.00"),
+                    category="Transporte",
+                    transaction_date=date(2095, 12, 20),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa no fim do intervalo",
+                    amount=Decimal("22.00"),
+                    category="Transporte",
+                    transaction_date=date(2096, 1, 5),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa antes do intervalo",
+                    amount=Decimal("90.00"),
+                    category="Transporte",
+                    transaction_date=date(2095, 12, 19),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa depois do intervalo",
+                    amount=Decimal("12.00"),
+                    category="Transporte",
+                    transaction_date=date(2096, 1, 6),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Outra categoria no intervalo",
+                    amount=Decimal("30.00"),
+                    category="Moradia",
+                    transaction_date=date(2096, 1, 2),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="receita",
+                    description="Receita no intervalo",
+                    amount=Decimal("100.00"),
+                    category="Transporte",
+                    transaction_date=date(2096, 1, 3),
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(item.id for item in transactions)
+            db.commit()
+
+            query_type = parse_financial_query(
+                "Gastos com transporte de 20 de dezembro a 5 de janeiro"
+            )
+            assert query_type == (
+                "expenses_category_named_date_range:20:dezembro:5:janeiro:transporte"
+            )
+
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Transporte" in reply
+            assert "20/12/2095 a 05/01/2096" in reply
+            assert "Total: R$ 62,00" in reply
+            assert "R$ 90,00" not in reply
+            assert "R$ 12,00" not in reply
+            assert "R$ 30,00" not in reply
+            assert "R$ 100,00" not in reply
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+                db.commit()

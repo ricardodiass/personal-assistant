@@ -90,6 +90,16 @@ CATEGORY_DATE_RANGE_PATTERN = re.compile(
     r"(?: deste mes)?$"
 )
 
+CATEGORY_NAMED_DATE_RANGE_PATTERN = re.compile(
+    r"^(?:quanto gastei com|gastos com|despesas com) "
+    r"(.+?) de (\d{1,2}) de "
+    r"(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|"
+    r"setembro|outubro|novembro|dezembro) "
+    r"a (\d{1,2}) de "
+    r"(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|"
+    r"setembro|outubro|novembro|dezembro)$"
+)
+
 
 def normalize_command(text: str) -> str:
     """Normaliza acentos, maiúsculas e pontuação de um comando."""
@@ -121,6 +131,22 @@ def parse_financial_query(text: str | None) -> str | None:
     if command in THIS_WEEK_EXPENSE_COMMANDS:
         return "expenses_this_week"
 
+    named_range_match = CATEGORY_NAMED_DATE_RANGE_PATTERN.fullmatch(command)
+    if named_range_match:
+        category = named_range_match.group(1).strip()
+        start_day = int(named_range_match.group(2))
+        start_month = named_range_match.group(3)
+        end_day = int(named_range_match.group(4))
+        end_month = named_range_match.group(5)
+
+        if not category or not (1 <= start_day <= 31) or not (1 <= end_day <= 31):
+            return None
+
+        return (
+            f"expenses_category_named_date_range:"
+            f"{start_day}:{start_month}:{end_day}:{end_month}:{category}"
+        )
+
     date_range_match = CATEGORY_DATE_RANGE_PATTERN.fullmatch(command)
     if date_range_match:
         category = date_range_match.group(1).strip()
@@ -130,10 +156,7 @@ def parse_financial_query(text: str | None) -> str | None:
         if not category or not (1 <= start_day <= end_day <= 31):
             return None
 
-        return (
-            f"expenses_category_date_range:"
-            f"{start_day}:{end_day}:{category}"
-        )
+        return f"expenses_category_date_range:{start_day}:{end_day}:{category}"
 
     category_period = None
     category_command = command
@@ -172,6 +195,40 @@ def parse_financial_query(text: str | None) -> str | None:
 
     if command in EXPENSE_COMMANDS:
         return "expenses"
+
+    return None
+
+
+def resolve_named_date_range(
+    start_day: int,
+    start_month: str,
+    end_day: int,
+    end_month: str,
+    reference_date: date,
+) -> tuple[date, date] | None:
+    """Resolve o intervalo mais recente já encerrado com meses por extenso."""
+    month_numbers = {
+        normalize_command(name): number
+        for number, name in enumerate(MONTH_NAMES, start=1)
+    }
+
+    start_month_number = month_numbers.get(normalize_command(start_month))
+    end_month_number = month_numbers.get(normalize_command(end_month))
+
+    if start_month_number is None or end_month_number is None:
+        return None
+
+    for end_year in range(reference_date.year, reference_date.year - 10, -1):
+        start_year = end_year - 1 if start_month_number > end_month_number else end_year
+
+        try:
+            start_date = date(start_year, start_month_number, start_day)
+            end_date = date(end_year, end_month_number, end_day)
+        except ValueError:
+            continue
+
+        if start_date <= end_date <= reference_date:
+            return start_date, end_date
 
     return None
 
@@ -426,10 +483,7 @@ def build_financial_query_reply(
             category, total = matching_category
             return "\n".join(
                 [
-                    (
-                        f"💸 Gastos com {category} {category_week_label} "
-                        f"({week_label})"
-                    ),
+                    (f"💸 Gastos com {category} {category_week_label} ({week_label})"),
                     "",
                     f"Total: {format_brl(total)}",
                 ]
@@ -453,11 +507,86 @@ def build_financial_query_reply(
 
         return "\n".join(lines)
 
+    if query_type.startswith("expenses_category_named_date_range:"):
+        try:
+            (
+                _,
+                start_text,
+                start_month,
+                end_text,
+                end_month,
+                requested_category,
+            ) = query_type.split(":", 5)
+            start_day = int(start_text)
+            end_day = int(end_text)
+        except (ValueError, TypeError):
+            return "Não consegui interpretar o intervalo de datas solicitado."
+
+        if not requested_category.strip():
+            return "Informe uma categoria para consultar as despesas."
+
+        resolved_dates = resolve_named_date_range(
+            start_day,
+            start_month,
+            end_day,
+            end_month,
+            reference_date,
+        )
+
+        if resolved_dates is None:
+            return (
+                "Não consegui interpretar as datas informadas. "
+                "Confira os dias e os meses e tente novamente."
+            )
+
+        start_date, end_date = resolved_dates
+
+        rows = (
+            db.query(
+                TransactionModel.category,
+                func.sum(TransactionModel.amount).label("total"),
+            )
+            .filter(
+                TransactionModel.user_id == user_id,
+                TransactionModel.type == "despesa",
+                TransactionModel.transaction_date >= start_date,
+                TransactionModel.transaction_date <= end_date,
+            )
+            .group_by(TransactionModel.category)
+            .order_by(
+                func.sum(TransactionModel.amount).desc(),
+                TransactionModel.category.asc(),
+            )
+            .all()
+        )
+
+        matching_category = next(
+            (
+                (category, total)
+                for category, total in rows
+                if normalize_command(category) == requested_category
+            ),
+            None,
+        )
+
+        date_label = (
+            f"{start_date.strftime('%d/%m/%Y')} a {end_date.strftime('%d/%m/%Y')}"
+        )
+
+        if matching_category is None:
+            return (
+                f"Não encontrei despesas da categoria "
+                f"'{requested_category}' entre {date_label}."
+            )
+
+        category, total = matching_category
+        return (
+            f"💸 Gastos com {category} entre {date_label}\n\nTotal: {format_brl(total)}"
+        )
+
     if query_type.startswith("expenses_category_date_range:"):
         try:
-            _, start_text, end_text, requested_category = query_type.split(
-                ":", 3
-            )
+            _, start_text, end_text, requested_category = query_type.split(":", 3)
             start_day = int(start_text)
             end_day = int(end_text)
         except (ValueError, TypeError):
@@ -520,8 +649,7 @@ def build_financial_query_reply(
         )
 
         date_label = (
-            f"{start_date.strftime('%d/%m/%Y')} a "
-            f"{end_date.strftime('%d/%m/%Y')}"
+            f"{start_date.strftime('%d/%m/%Y')} a {end_date.strftime('%d/%m/%Y')}"
         )
 
         if matching_category is None:
@@ -532,8 +660,7 @@ def build_financial_query_reply(
 
         category, total = matching_category
         return (
-            f"💸 Gastos com {category} entre {date_label}\n\n"
-            f"Total: {format_brl(total)}"
+            f"💸 Gastos com {category} entre {date_label}\n\nTotal: {format_brl(total)}"
         )
 
     totals = get_month_totals(db, user_id, reference_date)
