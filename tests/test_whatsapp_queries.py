@@ -903,3 +903,121 @@ def test_this_week_category_expenses_reply_only_sums_requested_category():
 )
 def test_parse_natural_language_financial_queries(message, expected):
     assert parse_financial_query(message) == expected
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (
+            "Quanto gastei com alimentação na semana passada?",
+            "expenses_category_previous_week:alimentacao",
+        ),
+        (
+            "Gastos com Transporte na semana passada",
+            "expenses_category_previous_week:transporte",
+        ),
+        (
+            "despesas com MORADIA na semana passada",
+            "expenses_category_previous_week:moradia",
+        ),
+    ],
+)
+def test_parse_previous_week_category_expense_commands(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_previous_week_category_expenses_reply_only_sums_requested_category():
+    reference_date = date(2096, 7, 15)
+    current_week_start = reference_date - timedelta(days=reference_date.weekday())
+    previous_week_start = current_week_start - timedelta(days=7)
+    transaction_ids = []
+
+    category = f"Alimentacao{uuid4().hex[:8]}"
+    other_category = f"Transporte{uuid4().hex[:8]}"
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa no início da semana anterior",
+                    amount=Decimal("40.00"),
+                    category=category,
+                    transaction_date=previous_week_start,
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa durante a semana anterior",
+                    amount=Decimal("22.00"),
+                    category=category,
+                    transaction_date=previous_week_start + timedelta(days=2),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Outra categoria na semana anterior",
+                    amount=Decimal("30.00"),
+                    category=other_category,
+                    transaction_date=previous_week_start + timedelta(days=1),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa antes da semana anterior",
+                    amount=Decimal("90.00"),
+                    category=category,
+                    transaction_date=previous_week_start - timedelta(days=1),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Despesa da semana atual",
+                    amount=Decimal("10.00"),
+                    category=category,
+                    transaction_date=current_week_start,
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="receita",
+                    description="Receita na semana anterior",
+                    amount=Decimal("100.00"),
+                    category=category,
+                    transaction_date=previous_week_start + timedelta(days=3),
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(transaction.id for transaction in transactions)
+            db.commit()
+
+            query_type = parse_financial_query(
+                f"Quanto gastei com {category} na semana passada?"
+            )
+            assert query_type == f"expenses_category_previous_week:{category.casefold()}"
+
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Gastos com" in reply
+            assert "na semana passada" in reply
+            assert "Total: R$ 62,00" in reply
+            assert "R$ 30,00" not in reply
+            assert "R$ 90,00" not in reply
+            assert "R$ 10,00" not in reply
+            assert "R$ 100,00" not in reply
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()

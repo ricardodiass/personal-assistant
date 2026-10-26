@@ -117,6 +117,7 @@ def parse_financial_query(text: str | None) -> str | None:
     category_command = command
 
     for suffix, period in (
+        (" na semana passada", "previous_week"),
         (" no mes passado", "previous_month"),
         (" nesta semana", "this_week"),
         (" nessa semana", "this_week"),
@@ -135,6 +136,8 @@ def parse_financial_query(text: str | None) -> str | None:
         if match:
             category = match.group(1).strip()
             if category:
+                if category_period == "previous_week":
+                    return f"expenses_category_previous_week:{category}"
                 if category_period == "previous_month":
                     return f"expenses_category_previous_month:{category}"
                 if category_period == "today":
@@ -239,6 +242,7 @@ def build_financial_query_reply(
     reference_date = reference_date or date.today()
     requested_category = None
     category_previous_month = False
+    category_previous_week = False
     is_yesterday = query_type == "expenses_yesterday"
 
     if query_type.startswith("expenses_category_this_week:"):
@@ -251,6 +255,10 @@ def build_financial_query_reply(
     elif query_type.startswith("expenses_category_today:"):
         requested_category = query_type.partition(":")[2]
         query_type = "expenses_category_today"
+    elif query_type.startswith("expenses_category_previous_week:"):
+        requested_category = query_type.partition(":")[2]
+        query_type = "expenses_category_this_week"
+        category_previous_week = True
     elif query_type.startswith("expenses_category_previous_month:"):
         requested_category = query_type.partition(":")[2]
         query_type = "expenses_category"
@@ -341,6 +349,8 @@ def build_financial_query_reply(
         "expenses_category_this_week",
     }:
         start_date = reference_date - timedelta(days=reference_date.weekday())
+        if category_previous_week:
+            start_date -= timedelta(days=7)
         end_date = start_date + timedelta(days=7)
 
         rows = (
@@ -370,6 +380,9 @@ def build_financial_query_reply(
         week_label = (
             f"{start_date.strftime('%d/%m/%Y')} a {last_day.strftime('%d/%m/%Y')}"
         )
+        category_week_label = (
+            "na semana passada" if category_previous_week else "nesta semana"
+        )
 
         if query_type == "expenses_category_this_week":
             matching_category = next(
@@ -384,13 +397,17 @@ def build_financial_query_reply(
             if matching_category is None:
                 return (
                     f"Não encontrei despesas da categoria "
-                    f"'{requested_category}' nesta semana ({week_label})."
+                    f"'{requested_category}' {category_week_label} "
+                    f"({week_label})."
                 )
 
             category, total = matching_category
             return "\n".join(
                 [
-                    f"💸 Gastos com {category} nesta semana ({week_label})",
+                    (
+                        f"💸 Gastos com {category} {category_week_label} "
+                        f"({week_label})"
+                    ),
                     "",
                     f"Total: {format_brl(total)}",
                 ]
