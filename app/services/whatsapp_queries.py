@@ -83,6 +83,14 @@ CATEGORY_EXPENSE_QUERY_PATTERNS = (
 )
 
 
+CATEGORY_DATE_RANGE_PATTERN = re.compile(
+    r"^(?:quanto gastei com|gastos com|despesas com) "
+    r"(.+?) (?:entre(?: os dias)?|do dia) "
+    r"(\d{1,2})\s*(?:e|ao)\s*(?:dia\s*)?(\d{1,2})"
+    r"(?: deste mes)?$"
+)
+
+
 def normalize_command(text: str) -> str:
     """Normaliza acentos, maiúsculas e pontuação de um comando."""
     normalized = unicodedata.normalize("NFKD", text)
@@ -112,6 +120,20 @@ def parse_financial_query(text: str | None) -> str | None:
 
     if command in THIS_WEEK_EXPENSE_COMMANDS:
         return "expenses_this_week"
+
+    date_range_match = CATEGORY_DATE_RANGE_PATTERN.fullmatch(command)
+    if date_range_match:
+        category = date_range_match.group(1).strip()
+        start_day = int(date_range_match.group(2))
+        end_day = int(date_range_match.group(3))
+
+        if not category or not (1 <= start_day <= end_day <= 31):
+            return None
+
+        return (
+            f"expenses_category_date_range:"
+            f"{start_day}:{end_day}:{category}"
+        )
 
     category_period = None
     category_command = command
@@ -430,6 +452,89 @@ def build_financial_query_reply(
             lines.extend(["", "Nenhuma despesa registrada nesta semana."])
 
         return "\n".join(lines)
+
+    if query_type.startswith("expenses_category_date_range:"):
+        try:
+            _, start_text, end_text, requested_category = query_type.split(
+                ":", 3
+            )
+            start_day = int(start_text)
+            end_day = int(end_text)
+        except (ValueError, TypeError):
+            return "Não consegui interpretar o intervalo de datas solicitado."
+
+        if not requested_category.strip():
+            return "Informe uma categoria para consultar as despesas."
+
+        month_label = (
+            f"{MONTH_NAMES[reference_date.month - 1].capitalize()} "
+            f"de {reference_date.year}"
+        )
+
+        try:
+            start_date = date(
+                reference_date.year,
+                reference_date.month,
+                start_day,
+            )
+            end_date = date(
+                reference_date.year,
+                reference_date.month,
+                end_day,
+            )
+        except ValueError:
+            return (
+                f"Os dias informados não existem em {month_label}. "
+                "Confira o intervalo e tente novamente."
+            )
+
+        if start_date > end_date:
+            return "O dia inicial deve ser anterior ou igual ao dia final."
+
+        rows = (
+            db.query(
+                TransactionModel.category,
+                func.sum(TransactionModel.amount).label("total"),
+            )
+            .filter(
+                TransactionModel.user_id == user_id,
+                TransactionModel.type == "despesa",
+                TransactionModel.transaction_date >= start_date,
+                TransactionModel.transaction_date <= end_date,
+            )
+            .group_by(TransactionModel.category)
+            .order_by(
+                func.sum(TransactionModel.amount).desc(),
+                TransactionModel.category.asc(),
+            )
+            .all()
+        )
+
+        matching_category = next(
+            (
+                (category, total)
+                for category, total in rows
+                if normalize_command(category) == requested_category
+            ),
+            None,
+        )
+
+        date_label = (
+            f"{start_date.strftime('%d/%m/%Y')} a "
+            f"{end_date.strftime('%d/%m/%Y')}"
+        )
+
+        if matching_category is None:
+            return (
+                f"Não encontrei despesas da categoria "
+                f"'{requested_category}' entre {date_label}."
+            )
+
+        category, total = matching_category
+        return (
+            f"💸 Gastos com {category} entre {date_label}\n\n"
+            f"Total: {format_brl(total)}"
+        )
 
     totals = get_month_totals(db, user_id, reference_date)
 

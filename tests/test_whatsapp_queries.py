@@ -1021,3 +1021,128 @@ def test_previous_week_category_expenses_reply_only_sums_requested_category():
                     )
                 )
             db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (
+            "Quanto gastei com alimentação entre os dias 5 e 15?",
+            "expenses_category_date_range:5:15:alimentacao",
+        ),
+        (
+            "Gastos com transporte do dia 3 ao dia 12.",
+            "expenses_category_date_range:3:12:transporte",
+        ),
+        (
+            "Despesas com moradia entre 10 e 20 deste mês.",
+            "expenses_category_date_range:10:20:moradia",
+        ),
+    ],
+)
+def test_parse_category_expenses_custom_date_range(message, expected):
+    assert parse_financial_query(message) == expected
+
+
+def test_custom_date_range_reply_filters_category_and_dates():
+    reference_date = date(2096, 7, 15)
+    transaction_ids = []
+
+    try:
+        with SessionLocal() as db:
+            transactions = [
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Compra no primeiro dia",
+                    amount=Decimal("40.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 5),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Compra no último dia",
+                    amount=Decimal("22.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 15),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Antes do intervalo",
+                    amount=Decimal("90.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 4),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Depois do intervalo",
+                    amount=Decimal("12.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 16),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="despesa",
+                    description="Outra categoria no intervalo",
+                    amount=Decimal("30.00"),
+                    category="Transporte",
+                    transaction_date=date(2096, 7, 10),
+                ),
+                TransactionModel(
+                    user_id="default",
+                    type="receita",
+                    description="Receita no intervalo",
+                    amount=Decimal("100.00"),
+                    category="Alimentação",
+                    transaction_date=date(2096, 7, 9),
+                ),
+            ]
+
+            db.add_all(transactions)
+            db.flush()
+            transaction_ids.extend(item.id for item in transactions)
+            db.commit()
+
+            query_type = parse_financial_query(
+                "Quanto gastei com alimentação entre os dias 5 e 15?"
+            )
+            assert query_type == "expenses_category_date_range:5:15:alimentacao"
+
+            reply = build_financial_query_reply(
+                db,
+                "default",
+                query_type,
+                reference_date,
+            )
+
+            assert "Alimentação" in reply
+            assert "05/07/2096 a 15/07/2096" in reply
+            assert "Total: R$ 62,00" in reply
+            assert "R$ 90,00" not in reply
+            assert "R$ 12,00" not in reply
+            assert "R$ 30,00" not in reply
+            assert "R$ 100,00" not in reply
+    finally:
+        with SessionLocal() as db:
+            if transaction_ids:
+                db.execute(
+                    delete(TransactionModel).where(
+                        TransactionModel.id.in_(transaction_ids)
+                    )
+                )
+            db.commit()
+
+
+def test_custom_date_range_rejects_invalid_calendar_dates():
+    with SessionLocal() as db:
+        reply = build_financial_query_reply(
+            db,
+            "default",
+            "expenses_category_date_range:5:31:alimentacao",
+            date(2096, 2, 15),
+        )
+
+    assert "não existem em Fevereiro de 2096" in reply
