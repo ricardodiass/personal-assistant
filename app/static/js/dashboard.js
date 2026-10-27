@@ -1187,6 +1187,10 @@ function renderTrendChart(history) {
                 cy: point.y,
                 r: 4,
                 class: `chart-point ${itemSeries.className}`,
+                tabindex: "0",
+                "aria-label": `${itemSeries.label} — ${point.label}: ${
+                    formatCurrency(point.value)
+                }`,
             });
 
             circle.append(

@@ -2952,10 +2952,42 @@ h1 {
 
 .chart-series-line.balance {
     stroke: #4f46e5;
+    stroke-width: 3.2;
 }
 
 .chart-point.balance {
     fill: #4f46e5;
+}
+
+.chart-series-line {
+    transition: stroke-width 180ms ease;
+}
+
+.chart-point {
+    cursor: help;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 180ms ease, filter 180ms ease;
+}
+
+.chart-point:hover {
+    transform: scale(1.25);
+    filter: drop-shadow(0 1px 2px rgb(20 40 40 / 22%));
+}
+
+.chart-point:focus-visible {
+    outline: none;
+    stroke: #1e293b;
+    stroke-width: 3;
+    filter: drop-shadow(0 1px 2px rgb(20 40 40 / 22%));
+    transform: scale(1.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chart-series-line,
+    .chart-point {
+        transition: none;
+    }
 }
 
 .chart-grid-line {
@@ -2963,7 +2995,9 @@ h1 {
 }
 
 .chart-axis-label {
-    fill: #718489;
+    fill: #64777b;
+    font-size: 11px;
+    font-weight: 500;
 }
 
 @media (max-width: 1000px) {
