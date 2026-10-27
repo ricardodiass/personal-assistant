@@ -308,6 +308,10 @@ const categoryChartElement = document.getElementById("category-chart");
 const trendChartElement = document.getElementById("trend-chart");
 const trendPeriodSelect = document.getElementById("trend-period-select");
 const trendChartTitleElement = document.getElementById("trend-chart-title");
+const trendSummaryIncomeElement = document.getElementById("trend-summary-income");
+const trendSummaryExpenseElement = document.getElementById("trend-summary-expense");
+const trendSummaryBalanceElement = document.getElementById("trend-summary-balance");
+const trendSummaryMonthElement = document.getElementById("trend-summary-month");
 const trendPeriodLabels = Object.freeze({
     "3": "Últimos 3 meses",
     "6": "Últimos 6 meses",
@@ -943,8 +947,45 @@ function formatCompactCurrency(value) {
     return `R$ ${formatted}`;
 }
 
+function renderTrendChartSummary(history) {
+    const latestItem = history.length ? history[history.length - 1] : null;
+    const monthNames = [
+        "janeiro", "fevereiro", "março", "abril",
+        "maio", "junho", "julho", "agosto",
+        "setembro", "outubro", "novembro", "dezembro",
+    ];
+    const month = Number(latestItem?.month);
+    const year = Number(latestItem?.year);
+    const monthLabel = latestItem
+        ? Number.isInteger(month) && month >= 1 && month <= 12
+            && Number.isInteger(year) && year > 0
+            ? `${monthNames[month - 1]} de ${year}`
+            : latestItem.label || "—"
+        : "—";
+
+    if (trendSummaryMonthElement) {
+        trendSummaryMonthElement.textContent = monthLabel;
+    }
+    const summaryValues = [
+        [trendSummaryIncomeElement, latestItem?.total_receitas],
+        [trendSummaryExpenseElement, latestItem?.total_despesas],
+        [trendSummaryBalanceElement, latestItem?.saldo],
+    ];
+
+    for (const [element, value] of summaryValues) {
+        if (!element) {
+            continue;
+        }
+
+        element.textContent = latestItem
+            ? formatCurrency(Number(value || 0))
+            : "—";
+    }
+}
+
 function renderTrendChart(history) {
     trendChartElement.replaceChildren();
+    renderTrendChartSummary(history);
 
     if (!history.length) {
         trendChartElement.append(
@@ -952,6 +993,23 @@ function renderTrendChart(history) {
                 "p",
                 "empty-state",
                 "Não há dados disponíveis para o período.",
+            ),
+        );
+        return;
+    }
+
+    const hasMovements = history.some((item) =>
+        ["total_receitas", "total_despesas", "saldo"].some(
+            (key) => Number(item[key] || 0) !== 0,
+        ),
+    );
+
+    if (!hasMovements) {
+        trendChartElement.append(
+            createElement(
+                "p",
+                "empty-state trend-chart-empty",
+                "Nenhuma movimentação financeira neste período.",
             ),
         );
         return;
@@ -996,7 +1054,12 @@ function renderTrendChart(history) {
     }
 
     const padding = (maxValue - minValue) * 0.08;
-    minValue -= padding;
+    const hasNegativeValues = values.some((value) => value < 0);
+
+    if (hasNegativeValues) {
+        minValue -= padding;
+    }
+
     maxValue += padding;
 
     const x = (index) => history.length === 1
@@ -1181,6 +1244,7 @@ async function loadMonthlyHistory(year, month) {
     } catch (error) {
         console.error("Erro ao carregar o histórico mensal:", error);
 
+        renderTrendChartSummary([]);
         trendChartElement.replaceChildren();
         trendChartElement.append(
             createElement(

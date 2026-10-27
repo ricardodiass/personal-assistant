@@ -324,6 +324,31 @@
                         <span><i class="legend-dot balance"></i> Saldo</span>
                     </div>
 
+                    <div class="trend-chart-summary-heading">
+                        <h3>Resumo do último mês</h3>
+                        <span id="trend-summary-month">—</span>
+                    </div>
+
+                    <div
+                        id="trend-chart-summary"
+                        class="trend-chart-summary"
+                        aria-label="Resumo do último mês exibido"
+                        aria-live="polite"
+                    >
+                        <div class="trend-summary-item income">
+                            <span>Receitas</span>
+                            <strong id="trend-summary-income">—</strong>
+                        </div>
+                        <div class="trend-summary-item expense">
+                            <span>Despesas</span>
+                            <strong id="trend-summary-expense">—</strong>
+                        </div>
+                        <div class="trend-summary-item balance">
+                            <span>Saldo</span>
+                            <strong id="trend-summary-balance">—</strong>
+                        </div>
+                    </div>
+
                     <div id="trend-chart" class="trend-chart">
                         <p class="empty-state">Carregando evolução mensal...</p>
                     </div>
