@@ -1162,6 +1162,67 @@ function renderTrendChart(history) {
         return priority[left.className] - priority[right.className];
     });
 
+    const tooltipWidth = 156;
+    const tooltipHeight = 52;
+
+    const tooltipGroup = createSvgElement("g", {
+        class: "chart-tooltip",
+        "aria-hidden": "true",
+        visibility: "hidden",
+    });
+
+    const tooltipBackground = createSvgElement("rect", {
+        width: tooltipWidth,
+        height: tooltipHeight,
+        rx: 9,
+        class: "chart-tooltip-background",
+    });
+
+    const tooltipHeading = createSvgElement("text", {
+        x: 12,
+        y: 19,
+        class: "chart-tooltip-heading",
+    });
+
+    const tooltipValue = createSvgElement("text", {
+        x: 12,
+        y: 40,
+        class: "chart-tooltip-value",
+    });
+
+    tooltipGroup.append(tooltipBackground, tooltipHeading, tooltipValue);
+
+    function showTrendTooltip(point, itemSeries) {
+        const tooltipX = Math.max(
+            4,
+            Math.min(point.x - tooltipWidth / 2, width - tooltipWidth - 4),
+        );
+
+        const aboveY = point.y - tooltipHeight - 10;
+        const tooltipY = aboveY >= 4
+            ? aboveY
+            : Math.min(height - tooltipHeight - 4, point.y + 10);
+
+        tooltipHeading.setAttribute(
+            "class",
+            `chart-tooltip-heading ${itemSeries.className}`,
+        );
+        tooltipHeading.textContent = `${itemSeries.label} · ${point.label}`;
+        tooltipValue.textContent = formatCurrency(point.value);
+
+        tooltipGroup.setAttribute(
+            "transform",
+            `translate(${tooltipX} ${tooltipY})`,
+        );
+        tooltipGroup.setAttribute("visibility", "visible");
+        tooltipGroup.setAttribute("aria-hidden", "false");
+    }
+
+    function hideTrendTooltip() {
+        tooltipGroup.setAttribute("visibility", "hidden");
+        tooltipGroup.setAttribute("aria-hidden", "true");
+    }
+
     for (const itemSeries of drawingOrder) {
         const points = history.map((item, index) => ({
             x: x(index),
@@ -1193,20 +1254,26 @@ function renderTrendChart(history) {
                 }`,
             });
 
-            circle.append(
-                createSvgElement(
-                    "title",
-                    {},
-                    `${itemSeries.label} — ${point.label}: ${
-                        formatCurrency(point.value)
-                    }`,
-                ),
-            );
+            circle.addEventListener("mouseenter", () => {
+                showTrendTooltip(point, itemSeries);
+            });
 
+            circle.addEventListener("focus", () => {
+                showTrendTooltip(point, itemSeries);
+            });
+
+            circle.addEventListener("mouseleave", () => {
+                if (document.activeElement !== circle) {
+                    hideTrendTooltip();
+                }
+            });
+
+            circle.addEventListener("blur", hideTrendTooltip);
             svg.append(circle);
         }
     }
 
+    svg.append(tooltipGroup);
     trendChartElement.append(svg);
 }
 

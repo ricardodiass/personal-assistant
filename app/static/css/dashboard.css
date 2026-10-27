@@ -2990,6 +2990,41 @@ h1 {
     }
 }
 
+.chart-tooltip {
+    pointer-events: none;
+}
+
+.chart-tooltip-background {
+    fill: #ffffff;
+    stroke: #dce7e4;
+    stroke-width: 1;
+    filter: drop-shadow(0 4px 10px rgb(23 63 59 / 16%));
+}
+
+.chart-tooltip-heading {
+    fill: #64777b;
+    font-size: 10px;
+    font-weight: 650;
+}
+
+.chart-tooltip-heading.income {
+    fill: #16845b;
+}
+
+.chart-tooltip-heading.expense {
+    fill: #cf4555;
+}
+
+.chart-tooltip-heading.balance {
+    fill: #4f46e5;
+}
+
+.chart-tooltip-value {
+    fill: #243b40;
+    font-size: 13px;
+    font-weight: 750;
+}
+
 .chart-grid-line {
     stroke: #e7eeec;
 }
