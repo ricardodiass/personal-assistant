@@ -1,12 +1,12 @@
 # Personal Assistant
 
-Assistente pessoal integrado ao WhatsApp, desenvolvido em Python com FastAPI e PostgreSQL. O projeto reúne organização de tarefas e recursos de gestão financeira em uma API com painel web protegido.
+Aplicação de organização pessoal e gestão financeira, desenvolvida em Python com FastAPI e PostgreSQL. O projeto reúne gerenciamento de tarefas, controle financeiro e um painel web protegido. A integração com WhatsApp está planejada, mas ainda não foi concluída.
 
 [![CI](https://github.com/ricardodiass/personal-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/ricardodiass/personal-assistant/actions/workflows/ci.yml)
 
 ## Visão geral
 
-O Personal Assistant centraliza operações pessoais e financeiras em uma aplicação modular. A API permite gerenciar tarefas, registrar receitas e despesas, acompanhar orçamentos e metas financeiras e consultar informações por meio do WhatsApp, quando a integração com a WhatsApp Cloud API está configurada.
+O Personal Assistant centraliza operações pessoais e financeiras em uma aplicação modular. A API permite gerenciar tarefas, registrar receitas e despesas, acompanhar orçamentos, metas financeiras e movimentações recorrentes por meio de um painel web.
 
 ## Funcionalidades
 
@@ -20,20 +20,15 @@ O Personal Assistant centraliza operações pessoais e financeiras em uma aplica
 - Importação e exportação de transações em CSV.
 - Gerenciamento de categorias.
 - Orçamentos mensais por categoria.
-- Alertas de orçamento via WhatsApp, quando configurados.
 - Metas financeiras e registro de contribuições.
 - Movimentações recorrentes com frequência diária, semanal, mensal ou anual.
 - Painel com indicadores e histórico financeiro.
 
-### Integração com WhatsApp
-- Webhook para verificação e recebimento de eventos.
-- Validação de assinatura das requisições.
-- Lista configurável de números autorizados.
-- Interpretação de mensagens para registrar receitas e despesas.
-- Consultas financeiras por mensagens.
-- Respostas automáticas configuráveis.
+### Integração planejada com WhatsApp
 
-A integração depende de credenciais válidas da Meta WhatsApp Cloud API. Ela não fica ativa apenas por instalar a aplicação.
+A integração com a Meta WhatsApp Cloud API ainda não foi concluída. O projeto possui componentes iniciais relacionados a webhook e serviços de mensagens, mas o fluxo operacional de comunicação ponta a ponta ainda não está disponível.
+
+Essa funcionalidade permanece no planejamento do projeto.
 
 ### Segurança
 - Sessões assinadas e cookies HTTP-only no painel.
@@ -180,8 +175,7 @@ As rotas de dados pessoais e financeiros exigem uma sessão autenticada.
 | Perfil financeiro | `/financial-profile` | Consultar e atualizar parâmetros financeiros |
 | Recorrências | `/recurring-transactions` | Gerenciar movimentações recorrentes |
 | Painel | `/dashboard` | Consultar indicadores e histórico financeiro |
-| WhatsApp | `/webhook` | Verificar e receber eventos do WhatsApp |
-| Saúde | `/health` | Verificar disponibilidade da aplicação |
+| Webhook | `/webhook` | Estrutura inicial para futura integração com WhatsApp || Saúde | `/health` | Verificar disponibilidade da aplicação |
 
 A lista completa de operações, parâmetros e modelos está disponível em `/docs`.
 
@@ -218,27 +212,19 @@ O GitHub Actions executa automaticamente:
 
 O workflow é executado em pushes e em pull requests direcionados à branch `main`.
 
-## Configuração do WhatsApp
+## Integração futura com WhatsApp
 
-Para utilizar a integração, configure as variáveis correspondentes no `.env`, incluindo:
+As variáveis relacionadas ao WhatsApp estão documentadas em `.env.example` como preparação para uma futura integração.
 
-- `WHATSAPP_VERIFY_TOKEN`
-- `WHATSAPP_ACCESS_TOKEN`
-- `WHATSAPP_PHONE_NUMBER_ID`
-- `WHATSAPP_APP_SECRET`
-- `WHATSAPP_API_VERSION`
-- `WHATSAPP_ALLOWED_SENDERS`
-- `WHATSAPP_AUTO_REPLY_ENABLED`
-
-As variáveis para alertas e acesso ao painel também estão disponíveis em `.env.example`.
+A configuração dessas variáveis, isoladamente, não disponibiliza a integração. A implementação completa com a Meta WhatsApp Cloud API ainda está pendente.
 
 Nunca publique tokens, segredos, números privados ou arquivos `.env` no repositório.
 
 ## Estado do projeto
 
-Projeto em desenvolvimento ativo. A aplicação possui módulos de tarefas, gestão financeira, painel web e integração com WhatsApp.
+Projeto em desenvolvimento ativo. Atualmente, o foco está na API, no painel web, na organização de tarefas e nos recursos de gestão financeira.
 
-Recursos que dependem de serviços externos, como o envio de mensagens pela WhatsApp Cloud API, exigem configuração e credenciais próprias.
+A integração com WhatsApp está planejada, mas ainda não foi concluída.
 
 ## Autor
 
