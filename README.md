@@ -8,6 +8,18 @@ Aplicação de organização pessoal e gestão financeira, desenvolvida em Pytho
 
 O Personal Assistant centraliza operações pessoais e financeiras em uma aplicação modular. A API permite gerenciar tarefas, registrar receitas e despesas, acompanhar orçamentos, metas financeiras e movimentações recorrentes por meio de um painel web.
 
+## Demonstração visual
+
+As imagens abaixo apresentam a interface da aplicação utilizando dados fictícios para demonstração.
+
+### Acesso ao painel
+
+![Tela de acesso do Personal Assistant](docs/personal-assistant-access.webp)
+
+### Painel financeiro
+
+![Dashboard financeiro do Personal Assistant](docs/personal-assistant-dashboard.webp)
+
 ## Funcionalidades
 
 ### Organização pessoal
