@@ -3755,7 +3755,10 @@ function initializeDashboard() {
     contributionDateInput.value = getLocalDateString();
     loadFinancialProfile();
     loadFinancialGoals();
-    loadRecurringTransactions();
+
+    if (!document.body.classList.contains("demo-mode")) {
+        loadRecurringTransactions();
+    }
 
     transactionTypeFilter.addEventListener("change", applyTransactionFilters);
     transactionCategoryFilter.addEventListener("change", applyTransactionFilters);

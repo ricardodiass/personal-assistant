@@ -33,7 +33,16 @@
         defer
     ></script>
 </head>
-<body class="dashboard-view-mode">
+<body class="dashboard-view-mode{% if demo_mode %} demo-mode{% endif %}">
+{% if demo_mode %}
+<div class="demo-banner" role="status">
+    <strong>Modo demonstração</strong>
+    <span>
+        Esta versão utiliza dados fictícios e está disponível
+        somente para consulta.
+    </span>
+</div>
+{% endif %}
     <div class="app-layout">
         <aside class="sidebar">
             <a href="/" class="brand" aria-label="Personal Assistant - início">

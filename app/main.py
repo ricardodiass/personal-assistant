@@ -1,5 +1,5 @@
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -25,6 +25,23 @@ app = FastAPI(
     version="0.1.0",
     debug=settings.app_debug,
 )
+
+
+@app.middleware("http")
+async def prevent_demo_writes(request: Request, call_next):
+    if settings.demo_mode and request.method in {
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+    }:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "A demonstração está disponível somente para leitura."},
+        )
+
+    return await call_next(request)
+
 
 templates = Jinja2Templates(directory="app/templates")
 
@@ -52,7 +69,9 @@ def dashboard_page(
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
-        context={},
+        context={
+            "demo_mode": settings.demo_mode,
+        },
     )
 
 

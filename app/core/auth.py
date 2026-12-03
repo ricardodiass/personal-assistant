@@ -60,6 +60,17 @@ def get_current_user(
     request: Request,
     db: Session = Depends(get_db),
 ) -> UserModel:
+    if settings.demo_mode:
+        demo_user = db.get(UserModel, "default")
+
+        if demo_user is None or not demo_user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="A demonstração ainda não está disponível.",
+            )
+
+        return demo_user
+
     cookie = request.cookies.get(SESSION_COOKIE_NAME)
 
     if not cookie:

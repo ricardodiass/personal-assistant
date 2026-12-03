@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     app_name: str = "Personal Assistant"
     app_env: str = "development"
     app_debug: bool = True
+    demo_mode: bool = False
     database_url: str = "postgresql://user:password@localhost:5432/personal_assistant"
 
     whatsapp_verify_token: str = "change_me"

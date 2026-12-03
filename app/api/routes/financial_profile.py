@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
+from app.core.settings import settings
 from app.models import FinancialProfileModel, TransactionModel, UserModel
 from app.services.investment_recommendation import (
     calculate_investment_recommendation,
@@ -105,9 +106,10 @@ def get_or_create_profile(
             reserve_months=6,
             investment_rate_percent=Decimal("20.00"),
         )
-        db.add(profile)
-        db.commit()
-        db.refresh(profile)
+        if not settings.demo_mode:
+            db.add(profile)
+            db.commit()
+            db.refresh(profile)
 
     return profile
 
