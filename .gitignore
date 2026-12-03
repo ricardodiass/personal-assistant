@@ -7,3 +7,5 @@ logs/
 
 # Backups locais do banco de dados
 backup_personal_assistant_*.dump
+
+.env.test

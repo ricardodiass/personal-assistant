@@ -1,7 +1,9 @@
 from app.core.settings import Settings
 
 
-def test_settings_default_values():
+def test_settings_default_values(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
     config = Settings(_env_file=None)
 
     assert config.app_name == "Personal Assistant"
