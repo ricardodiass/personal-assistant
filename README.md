@@ -175,7 +175,8 @@ As rotas de dados pessoais e financeiros exigem uma sessão autenticada.
 | Perfil financeiro | `/financial-profile` | Consultar e atualizar parâmetros financeiros |
 | Recorrências | `/recurring-transactions` | Gerenciar movimentações recorrentes |
 | Painel | `/dashboard` | Consultar indicadores e histórico financeiro |
-| Webhook | `/webhook` | Estrutura inicial para futura integração com WhatsApp || Saúde | `/health` | Verificar disponibilidade da aplicação |
+| Webhook | `/webhook` | Estrutura inicial para futura integração com WhatsApp |
+| Saúde | `/health` | Verificar disponibilidade da aplicação |
 
 A lista completa de operações, parâmetros e modelos está disponível em `/docs`.
 
@@ -214,7 +215,7 @@ O workflow é executado em pushes e em pull requests direcionados à branch `mai
 
 ## Integração futura com WhatsApp
 
-As variáveis relacionadas ao WhatsApp estão documentadas em `.env.example` como preparação para uma futura integração.
+As variáveis relacionadas ao WhatsApp estão documentadas em `.env.example` como preparação para uma futura integração. Não é necessário configurá-las para executar a API e o painel web.
 
 A configuração dessas variáveis, isoladamente, não disponibiliza a integração. A implementação completa com a Meta WhatsApp Cloud API ainda está pendente.
 
