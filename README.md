@@ -4,6 +4,17 @@ Aplicação de organização pessoal e gestão financeira, desenvolvida em Pytho
 
 [![CI](https://github.com/ricardodiass/personal-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/ricardodiass/personal-assistant/actions/workflows/ci.yml)
 
+## Demonstração online
+
+A aplicação está publicada e utiliza PostgreSQL hospedado no Neon.
+
+**[Abrir demonstração do Personal Assistant](https://personal-assistant-demo.onrender.com/dashboard)**
+
+A versão pública funciona em modo somente leitura e utiliza exclusivamente dados fictícios. As operações de criação, edição e exclusão estão bloqueadas.
+
+A integração com WhatsApp ainda não foi implementada.
+
+
 ## Visão geral
 
 O Personal Assistant centraliza operações pessoais e financeiras em uma aplicação modular. A API permite gerenciar tarefas, registrar receitas e despesas, acompanhar orçamentos, metas financeiras e movimentações recorrentes por meio de um painel web.
